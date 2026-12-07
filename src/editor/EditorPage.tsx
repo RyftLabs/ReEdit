@@ -12,6 +12,7 @@ import ExportPanel from './ExportPanel'
 import DirectorPanel from './DirectorPanel'
 import MotionLab from './MotionLab'
 import ProjectFileDialog from './ProjectFileDialog'
+import SettingsDialog from './settings/SettingsDialog'
 import { EditorToolProvider, useToolOverlay } from './EditorTools'
 import { PanelCloseContext } from './panelClose'
 import { projectDuration } from './model'
@@ -40,6 +41,7 @@ function TopBar({
   onDirector,
   onLab,
   onMenu,
+  onSettings,
   onOpenProject,
   onSaveProject,
   menuOpen,
@@ -52,6 +54,7 @@ function TopBar({
   onDirector: () => void
   onLab: () => void
   onMenu: () => void
+  onSettings: () => void
   onOpenProject: () => void
   onSaveProject: () => void
   menuOpen: boolean
@@ -124,7 +127,7 @@ function TopBar({
             onClick={toggleLite}
           />
           <IconButton icon="grid" label="Toggle media panel" active={showLeft} onClick={onToggleLeft} />
-          <IconButton icon="settings" label="Toggle inspector" active={showRight} onClick={onToggleRight} />
+          <IconButton icon="sliders" label="Toggle inspector" active={showRight} onClick={onToggleRight} />
           <IconButton icon="wand" label="Motion Lab — generate graphics, SVG, stills and titles" onClick={onLab} />
           <IconButton
             icon="upload"
@@ -137,6 +140,12 @@ function TopBar({
             label="Export project (.ryf)"
             className="ed-file-quick"
             onClick={onSaveProject}
+          />
+          <IconButton
+            icon="settings"
+            label="Settings — API keys, editor and privacy"
+            className="ed-settings-quick"
+            onClick={onSettings}
           />
           <IconButton icon="more" label="Project menu" active={menuOpen} onClick={onMenu} />
         </div>
@@ -163,6 +172,7 @@ function ProjectMenu({
   onLab,
   onExport,
   onTools,
+  onSettings,
   onNewProject,
   onOpenProject,
   onSaveProject,
@@ -177,6 +187,7 @@ function ProjectMenu({
   onLab: () => void
   onExport: () => void
   onTools: () => void
+  onSettings: () => void
   onNewProject: () => void
   onOpenProject: () => void
   onSaveProject: () => void
@@ -283,9 +294,10 @@ function ProjectMenu({
         <button onClick={onDirector}><Icon name="sparkle" size={14} /> Director</button>
         <button onClick={onLab}><Icon name="wand" size={14} /> Motion Lab</button>
         <button onClick={onTools}><Icon name="tools" size={14} /> Tools</button>
+        <button onClick={onSettings}><Icon name="settings" size={14} /> Settings</button>
         <button onClick={onExport}><Icon name="download" size={14} /> Export video</button>
         <button onClick={onToggleLeft}><Icon name="grid" size={14} /> {showLeft ? 'Hide media' : 'Show media'}</button>
-        <button onClick={onToggleRight}><Icon name="settings" size={14} /> {showRight ? 'Hide inspector' : 'Show inspector'}</button>
+        <button onClick={onToggleRight}><Icon name="sliders" size={14} /> {showRight ? 'Hide inspector' : 'Show inspector'}</button>
       </div>
       <div className="ed-project-menu-row">
         <IconButton icon="undo" label="Undo" onClick={undo} disabled={!canUndo()} />
@@ -309,6 +321,8 @@ function EditorShell() {
     () => new URLSearchParams(location.hash.split('?')[1] ?? '').get('lab') === '1',
   )
   const [menuOpen, setMenuOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsReturnFocus = useRef<string | undefined>(undefined)
   const [projectFile, setProjectFile] = useState<
     { mode: 'export' } | { mode: 'import'; file: File } | null
   >(null)
@@ -336,6 +350,13 @@ function EditorShell() {
     // The tools overlay is owned by the provider; a synthetic click keeps the
     // header, menu and touch paths identical.
     document.querySelector<HTMLButtonElement>('.ed-tools-btn')?.click()
+  }
+  const openSettings = () => {
+    // The project menu unmounts before the dialog effect runs, so remember a
+    // selector for the trigger that must get focus back after closing.
+    settingsReturnFocus.current = menuOpen ? '[aria-label="Project menu"]' : undefined
+    setMenuOpen(false)
+    setSettingsOpen(true)
   }
   const startNewProject = () => {
     setMenuOpen(false)
@@ -478,6 +499,7 @@ function EditorShell() {
         onDirector={openDirector}
         onLab={openLab}
         onMenu={() => setMenuOpen((v) => !v)}
+        onSettings={openSettings}
         onOpenProject={openProjectPicker}
         onSaveProject={saveProjectFile}
         menuOpen={menuOpen}
@@ -493,6 +515,7 @@ function EditorShell() {
           onLab={openLab}
           onExport={() => { setMenuOpen(false); setExportOpen(true) }}
           onTools={openTools}
+          onSettings={openSettings}
           onNewProject={startNewProject}
           onOpenProject={openProjectPicker}
           onSaveProject={saveProjectFile}
@@ -517,16 +540,24 @@ function EditorShell() {
         <Timeline />
       </div>
       {exportOpen && <ExportPanel onClose={() => setExportOpen(false)} />}
+      {settingsOpen && (
+        <SettingsDialog
+          onClose={() => setSettingsOpen(false)}
+          returnFocusSelector={settingsReturnFocus.current}
+        />
+      )}
       {directorOpen && (
         <DirectorPanel
           onClose={() => setDirectorOpen(false)}
           onOpenLab={() => setLabOpen(true)}
+          onOpenSettings={openSettings}
         />
       )}
       {labOpen && (
         <MotionLab
           onClose={() => setLabOpen(false)}
           onOpenDirector={() => setDirectorOpen(true)}
+          onOpenSettings={openSettings}
         />
       )}
       <input

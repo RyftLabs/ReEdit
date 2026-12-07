@@ -150,9 +150,33 @@ export const DIRECTOR_PROVIDERS: DirectorProvider[] = [
 export const providerById = (id: ProviderId) =>
   DIRECTOR_PROVIDERS.find((p) => p.id === id) ?? DIRECTOR_PROVIDERS[0]
 
+/** A saved key or typed key is ready for a request. */
+export function isConnectionReady(settings: DirectorSettings): boolean {
+  const provider = providerById(settings.provider)
+  return (
+    (provider.key !== 'required' || settings.apiKey.trim().length > 0) &&
+    (provider.id !== 'custom' || settings.baseUrl.trim().length > 0) &&
+    settings.model.trim().length > 0
+  )
+}
+
+/** A short, safe endpoint label for custom providers. */
+export function endpointLabel(baseUrl: string): string {
+  const clean = baseUrl.trim()
+  if (!clean) return ''
+  try {
+    const url = new URL(clean)
+    const path = url.pathname.replace(/\/+$/, '')
+    return `${url.host}${path && path !== '/' ? path : ''}`
+  } catch {
+    return clean
+  }
+}
+
 /* ------------------------------------------------------------------ settings */
 
 const STORAGE_KEY = 'reedit.director.settings.v1'
+const REMEMBER_KEY = 'reedit.director.remember.v1'
 
 export type DirectorSettings = {
   provider: ProviderId
@@ -160,6 +184,8 @@ export type DirectorSettings = {
   baseUrl: string
   apiKey: string
   remember: boolean
+  /** The saved vault entry this key came from, when it has one. */
+  activeKeyId?: string
 }
 
 export const DEFAULT_SETTINGS: DirectorSettings = {
@@ -172,6 +198,12 @@ export const DEFAULT_SETTINGS: DirectorSettings = {
 
 export function loadDirectorSettings(): DirectorSettings {
   try {
+    // "Remember off" survives a reload even though the key, provider and model
+    // do not. Otherwise reloading would silently opt the user back in.
+    if (localStorage.getItem(REMEMBER_KEY) === '0') {
+      localStorage.removeItem(STORAGE_KEY)
+      return { ...DEFAULT_SETTINGS, remember: false }
+    }
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return { ...DEFAULT_SETTINGS }
     const parsed = JSON.parse(raw) as Partial<DirectorSettings>
@@ -187,6 +219,7 @@ export function loadDirectorSettings(): DirectorSettings {
           : providerById(provider).baseUrl,
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
       remember: parsed.remember !== false,
+      activeKeyId: typeof parsed.activeKeyId === 'string' ? parsed.activeKeyId : undefined,
     }
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -197,9 +230,11 @@ export function saveDirectorSettings(settings: DirectorSettings): void {
   try {
     if (!settings.remember) {
       localStorage.removeItem(STORAGE_KEY)
+      localStorage.setItem(REMEMBER_KEY, '0')
       return
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+    localStorage.setItem(REMEMBER_KEY, '1')
   } catch {
     /* Private mode: the key still works for this session. */
   }
@@ -635,9 +670,9 @@ export async function requestDirector(opts: CallOptions): Promise<string> {
   return callOpenAI(url, provider, opts)
 }
 
-/** A masked, human-readable key hint. Never render more than the last four. */
+/** A masked, human-readable key hint. Never reveal a short key in full. */
 export function keyHint(key: string): string {
   const clean = key.trim()
   if (!clean) return ''
-  return `•••• ${clean.slice(-4)}`
+  return clean.length > 8 ? `•••• ${clean.slice(-4)}` : '••••'
 }

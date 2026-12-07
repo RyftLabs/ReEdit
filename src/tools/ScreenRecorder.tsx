@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ToolPage } from '../components/ToolPage'
 import { AudioRouter } from '../lib/audio'
 import { canRecord, pickFormat, supportedFormats } from '../lib/videoCapture'
+import { repairMp4Duration } from '../lib/mp4Duration'
 import { downloadBlob, formatBytes, formatDuration, safeName } from '../lib/utils'
 import { Icon, Segmented, Slider, Spinner, toast } from '../ui/kit'
 import { getTool } from './catalog'
@@ -29,6 +30,8 @@ export default function ScreenRecorderTool() {
   const chunksRef = useRef<BlobPart[]>([])
   const timerRef = useRef<number | null>(null)
   const startedAt = useRef(0)
+  const secondsRef = useRef(0)
+  const runRef = useRef(0)
 
   useEffect(() => {
     return () => {
@@ -132,10 +135,19 @@ export default function ScreenRecorderTool() {
         audioBitsPerSecond: 160000,
       })
       recorderRef.current = recorder
+      const run = ++runRef.current
       recorder.ondataavailable = (e) => e.data.size && chunksRef.current.push(e.data)
-      recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'video/webm' })
+      recorder.onstop = async () => {
+        if (run !== runRef.current) return
+        let blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'video/webm' })
         if (blob.size) {
+          const recordedFor = Math.max(0.1, secondsRef.current)
+          if ((recorder.mimeType || '').includes('mp4')) {
+            // Same MediaRecorder MP4 header bug as the editor exports: repair
+            // the movie duration before the file reaches the download.
+            blob = await repairMp4Duration(blob, recordedFor)
+          }
+          if (run !== runRef.current) return
           const url = URL.createObjectURL(blob)
           const extension = (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm'
           setResult({ blob, url, ext: extension })
@@ -147,8 +159,12 @@ export default function ScreenRecorderTool() {
       }
       recorder.start(1000)
       startedAt.current = Date.now()
+      secondsRef.current = 0
       setSeconds(0)
-      timerRef.current = window.setInterval(() => setSeconds((Date.now() - startedAt.current) / 1000), 250)
+      timerRef.current = window.setInterval(() => {
+        secondsRef.current = (Date.now() - startedAt.current) / 1000
+        setSeconds(secondsRef.current)
+      }, 250)
     } catch (e) {
       setState('ready')
       toast(e instanceof Error ? e.message : 'Could not start recording.', { error: true })
@@ -158,6 +174,7 @@ export default function ScreenRecorderTool() {
   const stop = () => {
     if (timerRef.current) window.clearInterval(timerRef.current)
     timerRef.current = null
+    if (state === 'recording') secondsRef.current = (Date.now() - startedAt.current) / 1000
     if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
     streamRef.current?.getTracks().forEach((t) => t.stop())
     micRef.current?.getTracks().forEach((t) => t.stop())
@@ -168,22 +185,28 @@ export default function ScreenRecorderTool() {
     if (!rec) return
     if (rec.state === 'recording') {
       rec.pause()
+      secondsRef.current = (Date.now() - startedAt.current) / 1000
       setState('paused')
       if (timerRef.current) window.clearInterval(timerRef.current)
     } else if (rec.state === 'paused') {
       rec.resume()
       setState('recording')
-      startedAt.current = Date.now() - seconds * 1000
-      timerRef.current = window.setInterval(() => setSeconds((Date.now() - startedAt.current) / 1000), 250)
+      startedAt.current = Date.now() - secondsRef.current * 1000
+      timerRef.current = window.setInterval(() => {
+        secondsRef.current = (Date.now() - startedAt.current) / 1000
+        setSeconds(secondsRef.current)
+      }, 250)
     }
   }
 
   const resetAll = () => {
+    runRef.current += 1
     stopAll()
     streamRef.current = null
     if (previewRef.current) previewRef.current.srcObject = null
     setResult(null)
     setState('idle')
+    secondsRef.current = 0
     setSeconds(0)
   }
 

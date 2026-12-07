@@ -31,3 +31,218 @@
 3:21:08 PM [vite] (client) hmr update /src/editor/EditorPage.tsx
 3:23:49 PM [vite] (client) page reload freebuff-sites-build/assets/index.html
 3:24:05 PM [vite] (client) page reload freebuff-sites-build/assets/index.html
+3:44:00 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx
+3:44:54 PM [vite] (client) hmr update /src/ui/kit.tsx
+3:44:55 PM [vite] (client) hmr invalidate /src/ui/kit.tsx Could not Fast Refresh ("cx" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+3:44:55 PM [vite] (client) page reload src/ui/kit.tsx
+3:46:42 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx
+3:47:05 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx
+3:47:18 PM [vite] (client) hmr update /src/editor/MotionLab.tsx
+3:47:38 PM [vite] (client) hmr update /src/editor/EditorPage.tsx
+3:47:52 PM [vite] (client) hmr update /src/editor/EditorPage.tsx
+3:48:15 PM [vite] (client) hmr update /src/styles/studio.css
+3:49:25 PM [vite] (client) page reload src/main.tsx
+3:57:07 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+3:57:07 PM [vite] Internal server error: /workspace/chats/022745ee875c19b13183a64f/src/editor/settings/SettingsDialog.tsx: Identifier 'ready' has already been declared. (294:8)
+
+  292 |   const rootRef = useRef<HTMLDivElement>(null)
+  293 |   const closeRef = useRef<HTMLButtonElement>(null)
+> 294 |   const ready = provider.key !== 'required' || settings.apiKey.trim().length > 0
+      |         ^
+  295 |
+  296 |   useEffect(() => {
+  297 |     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  Plugin: vite:react-babel
+  File: /workspace/chats/022745ee875c19b13183a64f/src/editor/settings/SettingsDialog.tsx:294:8
+  292|    const rootRef = useRef<HTMLDivElement>(null)
+  293|    const closeRef = useRef<HTMLButtonElement>(null)
+  294|    const ready = provider.key !== 'required' || settings.apiKey.trim().length > 0
+     |          ^
+  295|  
+  296|    useEffect(() => {
+      at constructor (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:369:19)
+      at TypeScriptParserMixin.raise (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:6612:19)
+      at TypeScriptScopeHandler.checkRedeclarationInScope (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:1626:19)
+      at TypeScriptScopeHandler.declareName (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:1592:12)
+      at TypeScriptScopeHandler.declareName (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:4868:11)
+      at TypeScriptParserMixin.declareNameFromIdentifier (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:7656:16)
+      at TypeScriptParserMixin.checkIdentifier (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:7639:12)
+      at TypeScriptParserMixin.checkLVal (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:7586:12)
+      at TypeScriptParserMixin.parseVarId (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10433:10)
+      at TypeScriptParserMixin.parseVarId (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13710:11)
+      at TypeScriptParserMixin.parseVar (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10404:12)
+      at TypeScriptParserMixin.parseVarStatement (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10250:10)
+      at TypeScriptParserMixin.parseVarStatement (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13338:31)
+      at TypeScriptParserMixin.parseStatementContent (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9859:23)
+      at TypeScriptParserMixin.parseStatementContent (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13438:18)
+      at TypeScriptParserMixin.parseStatementLike (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9774:17)
+      at TypeScriptParserMixin.parseStatementListItem (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9754:17)
+      at TypeScriptParserMixin.parseBlockOrModuleBlockBody (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10337:61)
+      at TypeScriptParserMixin.parseBlockBody (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10330:10)
+      at TypeScriptParserMixin.parseBlock (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10318:10)
+      at TypeScriptParserMixin.parseFunctionBody (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9085:24)
+      at TypeScriptParserMixin.parseFunctionBodyAndFinish (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9071:10)
+      at TypeScriptParserMixin.parseFunctionBodyAndFinish (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13094:18)
+      at /workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10467:12
+      at TypeScriptParserMixin.withSmartMixTopicForbiddingContext (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9393:14)
+      at TypeScriptParserMixin.parseFunction (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10466:10)
+      at TypeScriptParserMixin.parseExportDefaultExpression (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10932:19)
+      at TypeScriptParserMixin.parseExportDefaultExpression (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13332:18)
+      at TypeScriptParserMixin.parseExport (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10853:25)
+      at TypeScriptParserMixin.parseExport (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13315:20)
+      at TypeScriptParserMixin.parseStatementContent (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9886:27)
+      at TypeScriptParserMixin.parseStatementContent (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13438:18)
+      at TypeScriptParserMixin.parseStatementLike (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9774:17)
+      at TypeScriptParserMixin.parseModuleItem (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9751:17)
+      at TypeScriptParserMixin.parseBlockOrModuleBlockBody (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10337:36)
+      at TypeScriptParserMixin.parseBlockBody (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10330:10)
+      at TypeScriptParserMixin.parseProgram (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9613:10)
+      at TypeScriptParserMixin.parseTopLevel (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9603:25)
+      at TypeScriptParserMixin.parse (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:14887:25)
+      at TypeScriptParserMixin.parse (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:14211:18)
+      at parse (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:14921:38)
+      at parser (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/core/lib/parser/index.js:41:34)
+      at parser.next (<anonymous>)
+      at normalizeFile (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/core/lib/transformation/normalize-file.js:51:37)
+      at normalizeFile.next (<anonymous>)
+      at run (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/core/lib/transformation/index.js:22:50)
+      at run.next (<anonymous>)
+      at transform (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/core/lib/transform.js:22:33)
+      at transform.next (<anonymous>)
+      at step (/workspace/chats/022745ee875c19b13183a64f/node_modules/gensync/index.js:261:32)
+3:57:07 PM [vite] Internal server error: /workspace/chats/022745ee875c19b13183a64f/src/editor/settings/SettingsDialog.tsx: Identifier 'ready' has already been declared. (294:8)
+
+  292 |   const rootRef = useRef<HTMLDivElement>(null)
+  293 |   const closeRef = useRef<HTMLButtonElement>(null)
+> 294 |   const ready = provider.key !== 'required' || settings.apiKey.trim().length > 0
+      |         ^
+  295 |
+  296 |   useEffect(() => {
+  297 |     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  Plugin: vite:react-babel
+  File: /workspace/chats/022745ee875c19b13183a64f/src/editor/settings/SettingsDialog.tsx:294:8
+  292|    const rootRef = useRef<HTMLDivElement>(null)
+  293|    const closeRef = useRef<HTMLButtonElement>(null)
+  294|    const ready = provider.key !== 'required' || settings.apiKey.trim().length > 0
+     |          ^
+  295|  
+  296|    useEffect(() => {
+      at constructor (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:369:19)
+      at TypeScriptParserMixin.raise (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:6612:19)
+      at TypeScriptScopeHandler.checkRedeclarationInScope (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:1626:19)
+      at TypeScriptScopeHandler.declareName (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:1592:12)
+      at TypeScriptScopeHandler.declareName (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:4868:11)
+      at TypeScriptParserMixin.declareNameFromIdentifier (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:7656:16)
+      at TypeScriptParserMixin.checkIdentifier (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:7639:12)
+      at TypeScriptParserMixin.checkLVal (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:7586:12)
+      at TypeScriptParserMixin.parseVarId (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10433:10)
+      at TypeScriptParserMixin.parseVarId (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13710:11)
+      at TypeScriptParserMixin.parseVar (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10404:12)
+      at TypeScriptParserMixin.parseVarStatement (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10250:10)
+      at TypeScriptParserMixin.parseVarStatement (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13338:31)
+      at TypeScriptParserMixin.parseStatementContent (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9859:23)
+      at TypeScriptParserMixin.parseStatementContent (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13438:18)
+      at TypeScriptParserMixin.parseStatementLike (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9774:17)
+      at TypeScriptParserMixin.parseStatementListItem (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9754:17)
+      at TypeScriptParserMixin.parseBlockOrModuleBlockBody (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10337:61)
+      at TypeScriptParserMixin.parseBlockBody (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10330:10)
+      at TypeScriptParserMixin.parseBlock (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10318:10)
+      at TypeScriptParserMixin.parseFunctionBody (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9085:24)
+      at TypeScriptParserMixin.parseFunctionBodyAndFinish (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9071:10)
+      at TypeScriptParserMixin.parseFunctionBodyAndFinish (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13094:18)
+      at /workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10467:12
+      at TypeScriptParserMixin.withSmartMixTopicForbiddingContext (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9393:14)
+      at TypeScriptParserMixin.parseFunction (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10466:10)
+      at TypeScriptParserMixin.parseExportDefaultExpression (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10932:19)
+      at TypeScriptParserMixin.parseExportDefaultExpression (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13332:18)
+      at TypeScriptParserMixin.parseExport (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10853:25)
+      at TypeScriptParserMixin.parseExport (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13315:20)
+      at TypeScriptParserMixin.parseStatementContent (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9886:27)
+      at TypeScriptParserMixin.parseStatementContent (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:13438:18)
+      at TypeScriptParserMixin.parseStatementLike (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9774:17)
+      at TypeScriptParserMixin.parseModuleItem (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9751:17)
+      at TypeScriptParserMixin.parseBlockOrModuleBlockBody (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10337:36)
+      at TypeScriptParserMixin.parseBlockBody (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:10330:10)
+      at TypeScriptParserMixin.parseProgram (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9613:10)
+      at TypeScriptParserMixin.parseTopLevel (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:9603:25)
+      at TypeScriptParserMixin.parse (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:14887:25)
+      at TypeScriptParserMixin.parse (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:14211:18)
+      at parse (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/parser/lib/index.js:14921:38)
+      at parser (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/core/lib/parser/index.js:41:34)
+      at parser.next (<anonymous>)
+      at normalizeFile (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/core/lib/transformation/normalize-file.js:51:37)
+      at normalizeFile.next (<anonymous>)
+      at run (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/core/lib/transformation/index.js:22:50)
+      at run.next (<anonymous>)
+      at transform (/workspace/chats/022745ee875c19b13183a64f/node_modules/@babel/core/lib/transform.js:22:33)
+      at transform.next (<anonymous>)
+      at step (/workspace/chats/022745ee875c19b13183a64f/node_modules/gensync/index.js:261:32)
+3:57:27 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+3:57:41 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+3:57:53 PM [vite] (client) hmr update /src/styles/settings.css
+3:59:18 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+3:59:33 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+4:10:37 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx, /src/editor/settings/SettingsDialog.tsx, /src/editor/settings/SavedKeyChips.tsx
+4:11:06 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx, /src/editor/settings/SettingsDialog.tsx, /src/editor/settings/SavedKeyChips.tsx
+4:11:50 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+4:12:15 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+4:12:31 PM [vite] (client) hmr update /src/editor/settings/SavedKeys.tsx
+4:12:53 PM [vite] (client) hmr update /src/editor/EditorPage.tsx
+4:13:13 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx
+4:13:28 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx
+4:13:45 PM [vite] (client) hmr update /src/editor/MotionLab.tsx
+4:13:58 PM [vite] (client) hmr update /src/editor/EditorPage.tsx
+4:14:13 PM [vite] (client) hmr update /src/editor/settings/SavedKeys.tsx
+4:14:33 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx, /src/editor/settings/SettingsDialog.tsx, /src/editor/settings/SavedKeyChips.tsx, /src/editor/settings/SavedKeys.tsx
+4:27:07 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx, /src/editor/settings/SettingsDialog.tsx, /src/editor/settings/SavedKeyChips.tsx, /src/editor/settings/SavedKeys.tsx
+4:30:28 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx
+4:30:34 PM [vite] (client) hmr update /src/editor/MotionLab.tsx
+4:30:41 PM [vite] (client) hmr update /src/styles/base.css
+4:30:47 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+4:31:04 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+4:32:02 PM [vite] (client) hmr update /src/ui/kit.tsx
+4:32:02 PM [vite] (client) hmr invalidate /src/ui/kit.tsx Could not Fast Refresh ("cx" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+4:32:02 PM [vite] (client) page reload src/ui/kit.tsx
+4:34:26 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+4:35:09 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+4:36:36 PM [vite] (client) hmr update /src/editor/settings/SavedKeys.tsx
+4:36:43 PM [vite] (client) hmr update /src/styles/settings.css
+4:36:50 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx, /src/editor/settings/SettingsDialog.tsx, /src/editor/settings/SavedKeyChips.tsx, /src/editor/settings/SavedKeys.tsx, /src/editor/settings/AiSettings.tsx, /src/editor/settings/PrivacySettings.tsx
+4:36:56 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx
+4:39:10 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx, /src/editor/settings/SettingsDialog.tsx, /src/editor/settings/SavedKeyChips.tsx, /src/editor/settings/SavedKeys.tsx, /src/editor/settings/AiSettings.tsx, /src/editor/settings/PrivacySettings.tsx
+4:39:43 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx, /src/editor/settings/SettingsDialog.tsx, /src/editor/settings/SavedKeyChips.tsx, /src/editor/settings/SavedKeys.tsx, /src/editor/settings/AiSettings.tsx, /src/editor/settings/PrivacySettings.tsx
+4:41:04 PM [vite] (client) hmr update /src/styles/settings.css
+4:50:03 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx, /src/editor/settings/SettingsDialog.tsx, /src/editor/settings/SavedKeyChips.tsx, /src/editor/settings/SavedKeys.tsx, /src/editor/settings/AiSettings.tsx, /src/editor/settings/PrivacySettings.tsx
+4:50:22 PM [vite] (client) hmr update /src/editor/settings/SettingsDialog.tsx
+4:50:29 PM [vite] (client) hmr update /src/editor/settings/AiSettings.tsx
+4:50:35 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx
+4:50:42 PM [vite] (client) hmr update /src/editor/MotionLab.tsx
+4:50:59 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx, /src/editor/settings/SettingsDialog.tsx, /src/editor/settings/SavedKeyChips.tsx, /src/editor/settings/SavedKeys.tsx, /src/editor/settings/AiSettings.tsx, /src/editor/settings/PrivacySettings.tsx
+4:51:14 PM [vite] (client) hmr update /src/editor/DirectorPanel.tsx, /src/editor/MotionLab.tsx, /src/editor/settings/SettingsDialog.tsx, /src/editor/settings/SavedKeyChips.tsx, /src/editor/settings/SavedKeys.tsx, /src/editor/settings/AiSettings.tsx, /src/editor/settings/PrivacySettings.tsx
+4:51:49 PM [vite] (client) hmr update /src/editor/settings/SavedKeys.tsx
+4:52:19 PM [vite] (client) hmr update /src/editor/settings/AiSettings.tsx
+4:52:38 PM [vite] (client) hmr update /src/editor/settings/SavedKeyChips.tsx
+4:52:51 PM [vite] (client) hmr update /src/styles/settings.css
+4:56:12 PM [vite] (client) hmr update /src/editor/settings/SavedKeys.tsx
+4:57:25 PM [vite] (client) hmr update /src/editor/settings/SavedKeys.tsx
+4:57:31 PM [vite] (client) hmr update /src/editor/settings/SavedKeyChips.tsx
+4:58:15 PM [vite] (client) page reload freebuff-sites-build/assets/index.html
+5:37:41 PM [vite] (client) ✨ new dependencies optimized: mp4-muxer
+5:37:41 PM [vite] (client) ✨ optimized dependencies changed. reloading
+5:39:22 PM [vite] (client) page reload src/lib/mp4Export.ts
+5:40:05 PM [vite] (client) hmr update /src/tools/ScreenRecorder.tsx, /src/tools/VideoAudio.tsx, /src/editor/ExportPanel.tsx, /src/tools/VideoCompress.tsx, /src/tools/VideoResize.tsx, /src/tools/VideoSpeed.tsx, /src/tools/VideoTrim.tsx
+5:40:36 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx
+5:40:53 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx
+5:44:41 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx
+5:44:47 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx
+5:47:20 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx, /src/tools/ScreenRecorder.tsx, /src/tools/VideoAudio.tsx, /src/tools/VideoCompress.tsx, /src/tools/VideoResize.tsx, /src/tools/VideoSpeed.tsx, /src/tools/VideoTrim.tsx
+5:56:25 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx, /src/tools/ScreenRecorder.tsx, /src/tools/VideoAudio.tsx, /src/tools/VideoCompress.tsx, /src/tools/VideoResize.tsx, /src/tools/VideoSpeed.tsx, /src/tools/VideoTrim.tsx
+6:01:18 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx
+6:01:33 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx
+6:01:53 PM [vite] (client) hmr update /src/tools/ScreenRecorder.tsx
+6:07:07 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx, /src/tools/ScreenRecorder.tsx, /src/tools/VideoAudio.tsx, /src/tools/VideoCompress.tsx, /src/tools/VideoResize.tsx, /src/tools/VideoSpeed.tsx, /src/tools/VideoTrim.tsx
+6:07:25 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx, /src/tools/ScreenRecorder.tsx, /src/tools/VideoAudio.tsx, /src/tools/VideoCompress.tsx, /src/tools/VideoResize.tsx, /src/tools/VideoSpeed.tsx, /src/tools/VideoTrim.tsx
+6:08:50 PM [vite] (client) hmr update /src/tools/ScreenRecorder.tsx
+6:09:03 PM [vite] (client) hmr update /src/tools/ScreenRecorder.tsx
+6:15:43 PM [vite] (client) hmr update /src/editor/ExportPanel.tsx, /src/tools/ScreenRecorder.tsx, /src/tools/VideoAudio.tsx, /src/tools/VideoCompress.tsx, /src/tools/VideoResize.tsx, /src/tools/VideoSpeed.tsx, /src/tools/VideoTrim.tsx
+6:16:30 PM [vite] (client) page reload freebuff-sites-build/assets/index.html

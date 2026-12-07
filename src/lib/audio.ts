@@ -157,7 +157,7 @@ export class AudioRouter {
 export async function mixOffline(
   duration: number,
   sampleRate: number,
-  clips: { buffer: AudioBuffer; start: number; offset: number; duration: number; gain: number }[],
+  clips: { buffer: AudioBuffer; start: number; offset: number; duration: number; gain: number; speed?: number }[],
   channels = 2,
 ): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(channels, Math.max(1, Math.ceil(duration * sampleRate)), sampleRate)
@@ -165,10 +165,13 @@ export async function mixOffline(
     if (clip.duration <= 0) continue
     const src = ctx.createBufferSource()
     src.buffer = clip.buffer
+    src.playbackRate.value = Math.max(0.0625, Math.min(16, clip.speed ?? 1))
     const gain = ctx.createGain()
     gain.gain.value = clip.gain
     src.connect(gain).connect(ctx.destination)
-    src.start(clip.start, clip.offset, clip.duration)
+    // The third argument is measured in source-buffer time; playbackRate
+    // compresses it so the clip occupies `duration` on the timeline.
+    src.start(clip.start, clip.offset, clip.duration * Math.max(0.0625, Math.min(16, clip.speed ?? 1)))
   }
   return ctx.startRendering()
 }

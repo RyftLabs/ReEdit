@@ -26,15 +26,15 @@ import {
 import PlanPreview from './director/PlanPreview'
 import {
   DIRECTOR_PROVIDERS,
+  isConnectionReady,
   keyHint,
-  loadDirectorSettings,
   providerById,
   requestDirector,
-  saveDirectorSettings,
   type DirectorImage,
   type DirectorProvider,
-  type DirectorSettings,
 } from './director/providers'
+import SavedKeyChips from './settings/SavedKeyChips'
+import { saveActiveKey, selectProvider, updateSettings, useSettingsStore } from './settings/store'
 import {
   captureVision,
   loadVisionConsent,
@@ -289,21 +289,23 @@ function PlanCard({
 export default function DirectorPanel({
   onClose,
   onOpenLab,
+  onOpenSettings,
 }: {
   onClose: () => void
   onOpenLab?: () => void
+  onOpenSettings?: () => void
 }) {
   const state = useEditorState()
-  const initialSettings = useMemo(() => loadDirectorSettings(), [])
+  const { settings } = useSettingsStore()
+  const setSettings = updateSettings
   const initialPlanSettings = useMemo(() => loadPlanSettings(), [])
-  const [settings, setSettings] = useState<DirectorSettings>(initialSettings)
   const [planSettings, setPlanSettings] = useState<DirectorPlanSettings>(initialPlanSettings)
   const [messages, setMessages] = useState<DirectorChatMessage[]>(() => loadChat().messages)
   const [draft, setDraft] = useState('')
   const [phase, setPhase] = useState<Phase>('idle')
   const [elapsed, setElapsed] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(
-    () => !initialSettings.apiKey && providerById(initialSettings.provider).key === 'required',
+    () => !settings.apiKey && providerById(settings.provider).key === 'required',
   )
   const [settingsTab, setSettingsTab] = useState<'model' | 'media' | 'plan'>('model')
   const [showKey, setShowKey] = useState(false)
@@ -337,7 +339,7 @@ export default function DirectorPanel({
   const assets = Object.values(state.assets)
   const mediaCount = assets.length
   const currentDuration = projectDuration(state.project)
-  const keyReady = provider.key !== 'required' || settings.apiKey.trim().length > 0
+  const keyReady = isConnectionReady(settings)
   const modelReady = settings.model.trim().length > 0
   const busy = phase !== 'idle'
   const startup = messages.length === 0
@@ -346,12 +348,18 @@ export default function DirectorPanel({
   messagesRef.current = messages
 
   useEffect(() => {
-    saveDirectorSettings(settings)
-  }, [settings])
-
-  useEffect(() => {
     saveChat(messages)
   }, [messages])
+
+  useEffect(() => {
+    const reload = () => setMessages(loadChat().messages)
+    window.addEventListener('reedit:chat-cleared', reload)
+    return () => window.removeEventListener('reedit:chat-cleared', reload)
+  }, [])
+
+  useEffect(() => {
+    if (settings.activeKeyId) setShowKey(false)
+  }, [settings.activeKeyId])
 
   useEffect(() => {
     savePlanSettings(planSettings)
@@ -434,13 +442,7 @@ export default function DirectorPanel({
 
   const pickProvider = (next: DirectorProvider) => {
     if (next.id === settings.provider) return
-    setSettings({
-      ...settings,
-      provider: next.id,
-      model: next.models[0] ?? '',
-      baseUrl: next.baseUrl,
-      apiKey: '',
-    })
+    selectProvider(next.id)
   }
 
   const grantVision = (consent: VisionConsent) => {
@@ -890,6 +892,11 @@ export default function DirectorPanel({
                 <div className="dir-side-intro">
                   <h3>Bring your own model</h3>
                   <p>The key goes only to the provider you pick. Director has no ReEdit server.</p>
+                  {onOpenSettings && (
+                    <button type="button" className="dir-link dir-settings-link" onClick={onOpenSettings}>
+                      <Icon name="sliders" size={12} /> Settings &amp; API keys
+                    </button>
+                  )}
                 </div>
                 <div className="dir-providers" role="group" aria-label="AI provider">
                   {DIRECTOR_PROVIDERS.map((p) => (
@@ -907,10 +914,12 @@ export default function DirectorPanel({
                   ))}
                 </div>
 
+                <SavedKeyChips onManage={onOpenSettings} />
+
                 <div className="dir-field">
                   <div className="dir-label-row">
                     <label htmlFor="director-key">
-                      API key {provider.key === 'none' ? <em>not needed</em> : provider.key === 'optional' ? <em>optional</em> : null}
+                      API key {settings.activeKeyId ? <em>saved</em> : provider.key === 'none' ? <em>not needed</em> : provider.key === 'optional' ? <em>optional</em> : null}
                     </label>
                     {provider.keyUrl && (
                       <a className="dir-link" href={provider.keyUrl} target="_blank" rel="noreferrer">
@@ -922,26 +931,30 @@ export default function DirectorPanel({
                     <Icon name="lock" size={14} />
                     <input
                       id="director-key"
-                      type={showKey ? 'text' : 'password'}
+                      type={!settings.activeKeyId && showKey ? 'text' : 'password'}
                       value={settings.apiKey}
-                      onChange={(e) => setSettings({ ...settings, apiKey: e.target.value })}
+                      onChange={(e) =>
+                        setSettings({ ...settings, apiKey: e.target.value, activeKeyId: undefined })
+                      }
                       placeholder={provider.key === 'none' ? 'Local endpoint — no key' : `Paste your ${provider.name} key`}
                       autoComplete="off"
                       spellCheck={false}
                     />
-                    <button
-                      type="button"
-                      className="dir-input-action"
-                      onClick={() => setShowKey((v) => !v)}
-                      aria-label={showKey ? 'Hide API key' : 'Show API key'}
-                    >
-                      <Icon name="eye" size={14} />
-                    </button>
+                    {!settings.activeKeyId && (
+                      <button
+                        type="button"
+                        className="dir-input-action"
+                        onClick={() => setShowKey((v) => !v)}
+                        aria-label={showKey ? 'Hide API key' : 'Show API key'}
+                      >
+                        <Icon name="eye" size={14} />
+                      </button>
+                    )}
                     {settings.apiKey && (
                       <button
                         type="button"
                         className="dir-input-action"
-                        onClick={() => setSettings({ ...settings, apiKey: '' })}
+                        onClick={() => setSettings({ ...settings, apiKey: '', activeKeyId: undefined })}
                         aria-label="Forget API key"
                         title={`Forget ${keyHint(settings.apiKey)}`}
                       >
@@ -949,6 +962,18 @@ export default function DirectorPanel({
                       </button>
                     )}
                   </div>
+                  {settings.apiKey.trim() && !settings.activeKeyId && (
+                    <button
+                      type="button"
+                      className="dir-save-key"
+                      onClick={() => {
+                        const saved = saveActiveKey()
+                        if (saved) toast(`Saved ${saved.label}`)
+                      }}
+                    >
+                      <Icon name="lock" size={12} /> Save this key for quick switching
+                    </button>
+                  )}
                   <p className="dir-hint">
                     {provider.local
                       ? 'Ollama and LM Studio run on your machine. An https page cannot call http://localhost — run ReEdit locally or use an https tunnel.'
@@ -1023,7 +1048,7 @@ export default function DirectorPanel({
 
                 <Toggle
                   label="Remember on this device"
-                  hint={settings.remember ? 'Settings stay in this browser’s local storage.' : 'Settings are kept for this tab only.'}
+                  hint={settings.remember ? 'Settings stay in this browser’s local storage.' : 'In memory only — a reload clears this connection.'}
                   checked={settings.remember}
                   onChange={(v) => setSettings({ ...settings, remember: v })}
                 />
@@ -1269,7 +1294,9 @@ export default function DirectorPanel({
                       ? visionOn
                         ? 'Ask what is in the footage, or describe the cut you want…'
                         : 'Describe the cut, ask for ideas, or turn on See media…'
-                      : `Add your ${provider.name} key to start talking to Director…`
+                      : provider.id === 'custom' && !settings.baseUrl.trim()
+                        ? 'Add the API base URL in Settings to start talking to Director…'
+                        : `Add your ${provider.name} key to start talking to Director…`
                   }
                   aria-label="Message Director"
                 />

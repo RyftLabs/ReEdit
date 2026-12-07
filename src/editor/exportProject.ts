@@ -6,6 +6,8 @@ import { preloadSvgs } from '../lib/svg'
 import { ensureProjectFonts } from '../lib/fonts'
 import { mediaPool, setExporting } from './store'
 import { autoBitrate, recordCanvasSequence } from '../lib/videoCapture'
+import { decodeAudioBlob, mixOffline } from '../lib/audio'
+import { canEncodeMp4, recordCanvasMp4 } from '../lib/mp4Export'
 import { canvasToBlob, clamp, makeCanvas, seekVideo } from '../lib/utils'
 import { encodeGif } from '../lib/gif'
 
@@ -62,6 +64,62 @@ export type VideoExportRequest = {
   signal?: AbortSignal
 }
 
+/** Decode every audible source once, then mix the timeline offline. This keeps
+ *  MP4 audio deterministic and independent of the live recorder's clock. */
+async function mixProjectAudio(
+  project: Project,
+  assets: Record<string, Asset>,
+  duration: number,
+): Promise<{ audio: AudioBuffer | null; decoded: number }> {
+  const parts: {
+    clip: Project['clips'][number]
+    asset: Asset
+  }[] = []
+  const unique = new Map<string, Asset>()
+  for (const clip of project.clips) {
+    if (clip.kind !== 'media' || !clip.assetId || clip.volume <= 0) continue
+    const asset = assets[clip.assetId]
+    if (!asset || (asset.kind !== 'audio' && asset.kind !== 'video')) continue
+    const track = project.tracks.find((t) => t.id === clip.trackId)
+    if (track?.muted) continue
+    parts.push({ clip, asset })
+    unique.set(asset.id, asset)
+  }
+  if (!parts.length) return { audio: null, decoded: 0 }
+
+  const decoded = new Map<string, AudioBuffer | null>()
+  await Promise.all(
+    Array.from(unique.values()).map(async (asset) => {
+      try {
+        decoded.set(asset.id, await decodeAudioBlob(asset.file))
+      } catch {
+        decoded.set(asset.id, null)
+      }
+    }),
+  )
+
+  const mix = parts.flatMap(({ clip, asset }) => {
+    const buffer = decoded.get(asset.id)
+    if (!buffer) return []
+    return [
+      {
+        buffer,
+        start: clip.start,
+        offset: clamp(clip.in, 0, Math.max(0, buffer.duration - 0.01)),
+        duration: clip.duration,
+        gain: clamp(clip.volume / 100, 0, 1),
+        speed: clamp(clip.speed, 0.0625, 16),
+      },
+    ]
+  })
+  if (!mix.length) return { audio: null, decoded: 0 }
+  try {
+    return { audio: await mixOffline(duration, 48_000, mix, 2), decoded: mix.length }
+  } catch {
+    return { audio: null, decoded: mix.length }
+  }
+}
+
 export async function exportProjectVideo({
   project,
   assets,
@@ -71,13 +129,22 @@ export async function exportProjectVideo({
   mimeType,
   onProgress,
   signal,
-}: VideoExportRequest): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
+}: VideoExportRequest): Promise<{ blob: Blob; ext: 'mp4' | 'webm'; warning?: string }> {
   const duration = projectDuration(project)
   if (duration <= 0.05) throw new Error('Add at least one clip before exporting.')
   const { w, h } = outputSize(project.aspect, height)
   const canvas = makeCanvas(w, h)
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas 2D is unavailable in this browser.')
+  // MP4 gets the WebCodecs path: its duration metadata is written from the
+  // project clock instead of Chrome's broken MediaRecorder MP4 header. Never
+  // fall back to MediaRecorder for MP4 — that is what produced 3s files from
+  // long cuts.
+  const wantsMp4 = (mimeType ?? '').includes('mp4')
+  if (wantsMp4 && !canEncodeMp4()) {
+    throw new Error('MP4 export needs a browser with WebCodecs H.264 support. Choose WebM instead.')
+  }
+  const webCodecsMp4 = wantsMp4
   setExporting(true)
 
   const videoEls = new Map<string, HTMLVideoElement>()
@@ -112,7 +179,7 @@ export async function exportProjectVideo({
       return !track?.muted
     })
 
-    if (audibleClips.length) {
+    if (!webCodecsMp4 && audibleClips.length) {
       try {
         audioCtx = new AudioContext({ latencyHint: 'playback' })
         await audioCtx.resume()
@@ -248,11 +315,36 @@ export async function exportProjectVideo({
       )
     }
 
+    const bitrate = autoBitrate(w, h, fps, quality)
+    if (webCodecsMp4) {
+      const mixed = audibleClips.length
+        ? await mixProjectAudio(project, assets, duration)
+        : { audio: null, decoded: 0 }
+      if (signal?.aborted) throw abortError()
+      const result = await recordCanvasMp4({
+        canvas,
+        fps,
+        bitrate,
+        duration,
+        draw,
+        audio: mixed.audio,
+        onProgress,
+        signal,
+      })
+      let warning: string | undefined
+      // A video with no audio track also has nothing to decode; only warn when
+      // we did decode audible media but the MP4 encoder could not carry it.
+      if (mixed.decoded > 0 && !result.audioIncluded) {
+        warning = 'The audio track could not be encoded, so this MP4 is silent.'
+      }
+      return { blob: result.blob, ext: 'mp4', warning }
+    }
+
     const audioTrack = dest && audioEls.length ? dest.stream.getAudioTracks()[0] : null
     const blob = await recordCanvasSequence({
       canvas,
       fps,
-      bitrate: autoBitrate(w, h, fps, quality),
+      bitrate,
       duration,
       draw,
       audioTrack,

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon, Segmented, Spinner, toast } from '../ui/kit'
 import { autoBitrate, canRecord, pickFormat, supportedFormats } from '../lib/videoCapture'
+import { canEncodeMp4 } from '../lib/mp4Export'
 import { downloadBlob, formatBytes, formatShort, safeName } from '../lib/utils'
 import { outputSize, projectDuration } from './model'
 import { useEditorState } from './store'
@@ -12,12 +13,13 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
   const state = useEditorState()
   const { project, assets, playhead } = state
   const total = projectDuration(project)
-  const formats = supportedFormats()
+  const formats = supportedFormats().filter((f) => f.ext !== 'mp4' || canEncodeMp4())
   const recordable = canRecord() && formats.length > 0
   const [mode, setMode] = useState<Mode>('video')
   const [mime, setMime] = useState(() => {
     const preferred = pickFormat(true)
-    return preferred.mimeType || formats[0]?.mimeType || ''
+    const match = formats.find((f) => f.mimeType === preferred.mimeType)
+    return match?.mimeType || formats[0]?.mimeType || ''
   })
   const [height, setHeight] = useState<720 | 1080 | 1440 | 2160>(1080)
   const [fps, setFps] = useState(project.fps)
@@ -90,7 +92,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
     const base = filename.trim() || 'reedit-cut'
     try {
       if (mode === 'video') {
-        const { blob, ext } = await exportProjectVideo({
+        const { blob, ext, warning } = await exportProjectVideo({
           project,
           assets,
           height,
@@ -101,8 +103,13 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
           onProgress: setProgress,
         })
         downloadBlob(blob, safeName(`${base}-${height}p`, ext))
-        setDone(`Saved ${formatBytes(blob.size)} · ${ext.toUpperCase()} ${w}×${h}`)
-        toast(`Export ready · ${formatBytes(blob.size)}`)
+        setDone(
+          `Saved ${formatBytes(blob.size)} · ${ext.toUpperCase()} ${w}×${h}${warning ? ` · ${warning}` : ''}`,
+        )
+        toast(
+          warning ? `Export saved, but ${warning.toLowerCase()}` : `Export ready · ${formatBytes(blob.size)}`,
+          { error: !!warning },
+        )
       } else {
         const blob = await exportProjectGif({
           project,

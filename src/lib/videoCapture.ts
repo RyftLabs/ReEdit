@@ -2,7 +2,9 @@
    WebAudio mix, so exports are encoded by the browser itself. No ffmpeg, no WASM,
    no upload. */
 
-import { AudioRouter } from './audio'
+import { AudioRouter, decodeAudioBlob, mixOffline } from './audio'
+import { repairMp4Duration } from './mp4Duration'
+import { canEncodeMp4, recordCanvasMp4 } from './mp4Export'
 
 export type VideoFormat = { mimeType: string; ext: 'mp4' | 'webm'; label: string }
 
@@ -206,7 +208,122 @@ export async function recordCanvasSequence({
 
   const blob = new Blob(chunks, { type: recorder.mimeType || type || 'video/webm' })
   if (!blob.size) throw new Error('The browser produced an empty recording. Try a smaller resolution.')
-  return blob
+  return blob.type.includes('mp4') ? await repairMp4Duration(blob, duration) : blob
+}
+
+type RangeMp4Options = ElementRecordOptions & {
+  outputDuration: number
+}
+
+/** A regular (non-fragmented) MP4 for the single-source tools. Their draw
+ *  callback paints the already-seeked source element, so the same real-time
+ *  cadence produces deterministic H.264 frames. */
+async function recordVideoRangeMp4({
+  video,
+  canvas,
+  start,
+  end,
+  speed = 1,
+  fps = 30,
+  bitrate = 8_000_000,
+  includeAudio = true,
+  draw,
+  onProgress,
+  signal,
+  outputDuration,
+}: RangeMp4Options): Promise<{ blob: Blob; extension: string; mimeType: string }> {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas 2D is unavailable.')
+  const sourceSrc = video.currentSrc || video.src
+  if (!sourceSrc) throw new Error('The video source is no longer available.')
+
+  const el = document.createElement('video')
+  el.src = sourceSrc
+  el.preload = 'auto'
+  el.playsInline = true
+  el.crossOrigin = 'anonymous'
+  el.muted = true
+  el.style.position = 'fixed'
+  el.style.left = '-99999px'
+  el.style.top = '0'
+  el.style.width = '2px'
+  el.style.height = '2px'
+  el.style.opacity = '0'
+  el.style.pointerEvents = 'none'
+  document.body.appendChild(el)
+
+  const cleanup = () => {
+    try {
+      el.pause()
+      el.removeAttribute('src')
+      el.load()
+      el.remove()
+    } catch {
+      /* ignore */
+    }
+  }
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      if (el.readyState >= 2) return resolve()
+      el.onloadeddata = () => resolve()
+      el.onerror = () => reject(new Error('The browser could not decode this video for export.'))
+      setTimeout(() => (el.readyState >= 1 ? resolve() : reject(new Error('The video took too long to load.'))), 12_000)
+    })
+    el.currentTime = Math.max(0, Math.min(start, (el.duration || start) - 0.03))
+    await new Promise<void>((resolve) => {
+      const done = () => resolve()
+      el.addEventListener('seeked', done, { once: true })
+      setTimeout(done, 1600)
+    })
+
+    let audio: AudioBuffer | null = null
+    if (includeAudio) {
+      // Do not quietly turn an audio-bearing video into a silent MP4. If the
+      // source audio cannot be decoded for WebCodecs, fall back to the live
+      // recorder, which can still route it through WebAudio.
+      const response = await fetch(sourceSrc)
+      const sourceBlob = await response.blob()
+      const decoded = await decodeAudioBlob(sourceBlob)
+      const span = Math.max(0.05, (end - start) / Math.max(0.0625, Math.min(16, speed)))
+      audio = await mixOffline(
+        outputDuration,
+        48_000,
+        [
+          {
+            buffer: decoded,
+            start: 0,
+            offset: Math.max(0, start),
+            duration: span,
+            gain: 1,
+            speed,
+          },
+        ],
+        2,
+      )
+    }
+
+    el.playbackRate = Math.max(0.0625, Math.min(16, speed))
+    el.muted = true
+    await el.play().catch(() => undefined)
+    const result = await recordCanvasMp4({
+      canvas,
+      fps,
+      bitrate,
+      duration: outputDuration,
+      audio,
+      draw: (t) => {
+        const target = Math.max(0, start + t * speed)
+        if (Math.abs(el.currentTime - target) > 0.25) el.currentTime = target
+        draw(ctx, el)
+      },
+      onProgress,
+      signal,
+    })
+    return { blob: result.blob, mimeType: 'video/mp4', extension: 'mp4' }
+  } finally {
+    cleanup()
+  }
 }
 
 export type ElementRecordOptions = {
@@ -246,6 +363,34 @@ export async function recordVideoRange({
   if (!ctx) throw new Error('Canvas 2D is unavailable.')
   const sourceSrc = video.currentSrc || video.src
   if (!sourceSrc) throw new Error('The video source is no longer available.')
+
+  const requestedMime = mimeType ?? pickFormat(true).mimeType
+  const outputDuration = Math.max(0.05, (end - start) / Math.max(0.0625, Math.min(16, speed)))
+  // Speed-1 MP4 ranges can be encoded by WebCodecs, which writes a regular MP4
+  // with exact duration. Slower/faster ranges retain their pitch-corrected
+  // MediaRecorder audio and get the duration header repaired instead.
+  if (requestedMime.includes('mp4') && Math.abs(speed - 1) < 0.001 && canEncodeMp4()) {
+    try {
+      return await recordVideoRangeMp4({
+        video,
+        canvas,
+        start,
+        end,
+        speed,
+        fps,
+        bitrate,
+        includeAudio,
+        draw,
+        onProgress,
+        signal,
+        outputDuration,
+      })
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') throw err
+      // Fall through to the MediaRecorder + header repair path for an
+      // encoder/config the browser cannot provide after all.
+    }
+  }
 
   const el = document.createElement('video')
   el.src = sourceSrc
@@ -362,8 +507,17 @@ export async function recordVideoRange({
     const blob = new Blob(chunks, { type: recorder.mimeType || format.mimeType || 'video/webm' })
     if (!blob.size) throw new Error('Recording failed — the browser returned an empty file.')
     const mimeTypeOut = recorder.mimeType || format.mimeType
+    const rate = Math.max(0.0625, Math.min(16, speed))
+    const target = Math.max(0.05, (end - start) / rate)
+    const played = el.ended || el.currentTime >= end - 0.05
+    const captured = played
+      ? target
+      : Math.max(0.05, Math.min(target, (el.currentTime - start) / rate))
+    const output = mimeTypeOut.includes('mp4')
+      ? await repairMp4Duration(blob, captured)
+      : blob
     return {
-      blob,
+      blob: output,
       mimeType: mimeTypeOut,
       extension: mimeTypeOut.includes('mp4') ? 'mp4' : 'webm',
     }

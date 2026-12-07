@@ -27,6 +27,7 @@ import './styles/director.css'
 import './styles/chat.css'
 import './styles/motion.css'
 import './styles/studio.css'
+import './styles/settings.css'
 import App from './App'
 import { hydrateEditor } from './editor/store'
 

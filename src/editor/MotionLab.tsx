@@ -49,11 +49,8 @@ import {
   addTextClip,
   useEditorState,
 } from './store'
-import {
-  loadDirectorSettings,
-  providerById,
-  requestDirector,
-} from './director/providers'
+import { isConnectionReady, providerById, requestDirector } from './director/providers'
+import { useSettingsStore } from './settings/store'
 import { extractDirectorJson } from './director/protocol'
 import { TEXT_PRESETS } from './textPresets'
 
@@ -115,9 +112,11 @@ function outputSizeFor(ratio: number): { w: number; h: number } {
 export default function MotionLab({
   onClose,
   onOpenDirector,
+  onOpenSettings,
 }: {
   onClose: () => void
   onOpenDirector: () => void
+  onOpenSettings: () => void
 }) {
   const state = useEditorState()
   const [labMode, setLabMode] = useState<LabMode>('graphic')
@@ -168,9 +167,9 @@ export default function MotionLab({
       ? { w: 960, h: Math.round(960 / ratio) }
       : { w: Math.round(540 * ratio), h: 540 }
   }, [state.project.aspect])
-  const settings = useMemo(() => loadDirectorSettings(), [])
+  const { settings } = useSettingsStore()
   const provider = providerById(settings.provider)
-  const aiReady = provider.key !== 'required' || Boolean(settings.apiKey.trim())
+  const aiReady = isConnectionReady(settings)
 
   const graphicSpec = useMemo(
     () =>
@@ -662,6 +661,11 @@ Rules: dark backgrounds suit light graphics. Full-bleed overlays use width/heigh
           </div>
           <div className="ml-top-actions">
             <span className="ml-local"><span className="pulse-dot" /> Local renderer</span>
+            <IconButton
+              icon="settings"
+              label="Model settings — API keys, editor and privacy"
+              onClick={onOpenSettings}
+            />
             <button className="ml-director-btn" onClick={() => { onClose(); onOpenDirector() }}>
               <Icon name="sparkle" size={13} /> Open Director
             </button>
@@ -982,7 +986,7 @@ Rules: dark backgrounds suit light graphics. Full-bleed overlays use width/heigh
             </p>
             <div className="ml-ai-provider">
               <span className={`pulse-dot ${aiReady ? '' : 'off'}`} />
-              {aiReady ? `${provider.name} · ${settings.model}` : 'No model connected yet'}
+              {aiReady ? `${provider.name} · ${settings.model}` : 'No model configured yet'}
             </div>
             <label className="ml-field">
               <span>What should it make?</span>
@@ -1008,8 +1012,8 @@ Rules: dark backgrounds suit light graphics. Full-bleed overlays use width/heigh
               {aiBusy ? 'Designing…' : 'Generate a design'}
             </Button>
             {!aiReady && (
-              <button className="ml-ai-link" onClick={() => { onClose(); onOpenDirector() }}>
-                Connect a model in Director <Icon name="arrowUpRight" size={11} />
+              <button className="ml-ai-link" onClick={onOpenSettings}>
+                Connect a model in Settings <Icon name="arrowUpRight" size={11} />
               </button>
             )}
             {aiError && <p className="ml-ai-error">{aiError}</p>}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 /* -------------------------------------------------------------------------
    Icon set — hand-drawn 24px stroke glyphs, no icon font, no network.
@@ -44,6 +45,7 @@ export type IconName =
   | 'x'
   | 'check'
   | 'settings'
+  | 'sliders'
   | 'grid'
   | 'clock'
   | 'speed'
@@ -231,6 +233,13 @@ const P: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="3.2" />
       <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="10" cy="17" r="2" />
     </>
   ),
   grid: (
@@ -698,7 +707,7 @@ export function ToastHost() {
       toastListeners.delete(setList)
     }
   }, [])
-  return (
+  return createPortal(
     <div className="toast-host">
       {list.map((t) => (
         <div key={t.id} className={`toast ${t.error ? 'error' : ''}`}>
@@ -706,7 +715,8 @@ export function ToastHost() {
           {t.text}
         </div>
       ))}
-    </div>
+    </div>,
+    document.body,
   )
 }
 

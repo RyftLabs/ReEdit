@@ -202,7 +202,8 @@
   .ed-top-group.panels [aria-label="Toggle inspector"],
   .ed-top-group.panels [aria-label="Enable Lite mode for slower devices"],
   .ed-top-group.panels [aria-label="Lite mode is on — switch to full quality"],
-  .ed-top-group.panels [aria-label="Motion Lab — generate graphics, SVG, stills and titles"] {
+  .ed-top-group.panels [aria-label="Motion Lab — generate graphics, SVG, stills and titles"],
+  .ed-top-group.panels .ed-settings-quick {
     display: none;
   }
   .ed-project-menu {
