@@ -5,3 +5,6 @@ node_modules/
 
 # Site deploy staging (copied from dist/, rebuilt each deploy)
 tools/sites/assets/
+
+# Release builds (ZIPs are release assets, never committed)
+dist-release/

@@ -288,8 +288,9 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
                 <Icon name="bolt" size={13} />
                 <span>
                   <b>Built for long cuts.</b> REC renders with ffmpeg on this computer; RECC keeps
-                  rendering in a background page. Both work outside this tab, and REC streams media
-                  from disk. <a href={COMPANIONS_HREF} target="_blank" rel="noreferrer">Set up REC or RECC →</a>
+                  rendering in a background page, and an agent can render through it with the MCP
+                  bridge. Both work outside this tab, and REC streams media from disk.{' '}
+                  <a href={COMPANIONS_HREF} target="_blank" rel="noreferrer">Set up REC or RECC →</a>
                 </span>
               </div>
 

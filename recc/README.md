@@ -10,12 +10,15 @@ There is nothing to install except the folder itself, and no build step.
 
 ## Install (load unpacked)
 
-1. Start ReEdit, either from `https://edit.freebuff.site` or a local build
+1. Get the ZIP from the release:
+   `https://github.com/RyftLabs/ReEdit/releases/download/v1.0.0/recc-v1.0.0.zip`
+   (or use this `recc/` folder from a checkout). Unzip it.
+2. Start ReEdit, either from `https://edit.freebuff.site` or a local build
    (`npm run dev`, usually `http://localhost:5173`).
-2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
-3. Turn on **Developer mode** (top right).
-4. Press **Load unpacked** and choose this `recc/` folder.
-5. Reload the ReEdit tab. In **Export → Video → Render on device** a second
+3. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
+4. Turn on **Developer mode** (top right).
+5. Press **Load unpacked** and choose the `recc/` folder.
+6. Reload the ReEdit tab. In **Export → Video → Render on device** a second
    button appears: **Render with RECC**.
 
 No store, no signing, no account. To remove it, press **Remove** on the same
@@ -47,6 +50,37 @@ If REC (the Python program) is running on the same machine and paired with the
 tab, the button says **Render with RECC (via REC)** and the job goes to REC,
 because REC streams media from disk and has far more room. RECC stays out of the
 way. Same protocol, same pairing, same plan — RECC has no format of its own.
+
+## An AI agent through RECC (MCP)
+
+RECC cannot hold an MCP server: a Manifest V3 service worker is stopped when it
+is idle, and it cannot listen on a port. So the MCP server is a small Node
+program, [`../tools/mcp-bridge/bridge.mjs`](../tools/mcp-bridge/bridge.mjs). It
+finds the open ReEdit tab over `127.0.0.1:6972`, and the tab hands each request
+to RECC. No Python and no ffmpeg are needed.
+
+```bash
+node tools/mcp-bridge/bridge.mjs
+```
+
+Then point Freebuff Desktop at it:
+
+```json
+{
+  "mcpServers": {
+    "reedit": {
+      "command": "node",
+      "args": ["/path/to/ReEdit/tools/mcp-bridge/bridge.mjs"],
+      "env": {}
+    }
+  }
+}
+```
+
+The agent gets the same ten tools as with REC: status, project info, text,
+arrows, 3D layers, camera, turntable, render, progress and cancel. RECC renders
+in its offscreen document and saves the MP4 to your Downloads folder. The RECC
+limits below still apply: no 3D layer in a render, and 64 MB of media per job.
 
 ## The plan is the same plan
 

@@ -2,15 +2,20 @@ import { useState, type ReactNode } from 'react'
 import { SiteFooter, SiteNav } from '../components/SiteNav'
 import { Icon } from '../ui/kit'
 import {
+  MCP_BRIDGE_COMMAND,
+  MCP_BRIDGE_CONFIG_SNIPPET,
+  MCP_BRIDGE_TOOLS,
   MCP_CONFIG_SNIPPET,
   MCP_START_COMMAND,
   MCP_TOOLS,
   REC_GITHUB_URL,
   REC_PROTOCOL_URL,
   REC_START_COMMAND,
-  REC_ZIP_URL,
-  RECC_GITHUB_URL,
-  RECC_ZIP_URL,
+  RECC_DOWNLOAD_URL,
+  RECC_RELEASE_TAG,
+  RECC_RELEASE_URL,
+  RECC_RELEASES_URL,
+  RECC_VERSION,
   REPO_CLONE_COMMAND,
   REPO_ZIP_URL,
 } from '../lib/companions'
@@ -85,11 +90,11 @@ export default function Companions() {
               <div className="cmp-actions">
                 <a
                   className="btn btn-primary btn-lg"
-                  href={RECC_GITHUB_URL}
+                  href={RECC_DOWNLOAD_URL}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  <Icon name="download" size={16} /> Get RECC on GitHub
+                  <Icon name="download" size={16} /> Download RECC {RECC_VERSION}
                 </a>
                 <a
                   className="btn btn-outline btn-lg"
@@ -101,11 +106,15 @@ export default function Companions() {
                 </a>
               </div>
               <p className="cmp-hero-zip">
-                <Icon name="lock" size={12} />
-                GitHub access blocked?{' '}
-                <a href={REC_ZIP_URL} download="rec.zip">REC ZIP</a>
+                <Icon name="download" size={12} />
+                RECC ZIP from the GitHub release:{' '}
+                <a href={RECC_RELEASE_URL} target="_blank" rel="noreferrer">
+                  {RECC_RELEASE_TAG}
+                </a>
                 <span>·</span>
-                <a href={RECC_ZIP_URL} download="recc.zip">RECC ZIP</a>
+                <a href={RECC_RELEASES_URL} target="_blank" rel="noreferrer">
+                  all releases
+                </a>
               </p>
               <div className="cmp-stats">
                 <div>
@@ -243,11 +252,11 @@ export default function Companions() {
                 <div className="cmp-card-foot">
                   <a
                     className="btn btn-primary btn-sm"
-                    href={RECC_GITHUB_URL}
+                    href={RECC_DOWNLOAD_URL}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    <Icon name="download" size={13} /> Get RECC on GitHub
+                    <Icon name="download" size={13} /> Download RECC ZIP
                   </a>
                   <button type="button" className="cmp-text-link" onClick={() => scrollTo('install-recc')}>
                     Install steps <Icon name="arrowDown" size={12} />
@@ -264,12 +273,32 @@ export default function Companions() {
                 Both live in the <em className="serif">GitHub repository.</em>
               </h2>
               <p className="cmp-lede">
-                The companions are plain folders, not store apps. Download the repository once
-                and use either folder. Or clone it, if you already have git.
+                RECC is a ZIP on the GitHub release. REC is Python source in the repository. Both
+                are plain folders, not store apps, and both are public.
               </p>
             </header>
 
             <div className="cmp-downloads">
+              <a className="cmp-download" href={RECC_DOWNLOAD_URL} target="_blank" rel="noreferrer">
+                <span className="cmp-download-icon violet">
+                  <Icon name="bolt" size={18} />
+                </span>
+                <span>
+                  <b>RECC {RECC_VERSION} ZIP</b>
+                  <em>release asset · recc-v{RECC_VERSION}.zip · load unpacked</em>
+                </span>
+                <Icon name="arrowUpRight" size={15} />
+              </a>
+              <a className="cmp-download" href={RECC_RELEASE_URL} target="_blank" rel="noreferrer">
+                <span className="cmp-download-icon paper">
+                  <Icon name="download" size={18} />
+                </span>
+                <span>
+                  <b>RECC release {RECC_RELEASE_TAG}</b>
+                  <em>release page · notes and the ZIP</em>
+                </span>
+                <Icon name="arrowUpRight" size={15} />
+              </a>
               <a className="cmp-download" href={REC_GITHUB_URL} target="_blank" rel="noreferrer">
                 <span className="cmp-download-icon">
                   <Icon name="cpu" size={18} />
@@ -280,46 +309,24 @@ export default function Companions() {
                 </span>
                 <Icon name="arrowUpRight" size={15} />
               </a>
-              <a className="cmp-download" href={RECC_GITHUB_URL} target="_blank" rel="noreferrer">
-                <span className="cmp-download-icon violet">
-                  <Icon name="bolt" size={18} />
-                </span>
-                <span>
-                  <b>RECC source</b>
-                  <em>recc/ · load-unpacked extension, no build</em>
-                </span>
-                <Icon name="arrowUpRight" size={15} />
-              </a>
               <a className="cmp-download" href={REPO_ZIP_URL} target="_blank" rel="noreferrer">
                 <span className="cmp-download-icon paper">
                   <Icon name="download" size={18} />
                 </span>
                 <span>
-                  <b>Download ZIP</b>
-                  <em>whole repository · main branch</em>
+                  <b>Whole repository ZIP</b>
+                  <em>main branch · REC and RECC together</em>
                 </span>
                 <Icon name="arrowUpRight" size={15} />
               </a>
             </div>
 
-            <div className="cmp-local-dl">
-              <span>
-                <Icon name="download" size={13} />
-                No GitHub access? This copy of the app carries both folders.
-              </span>
-              <a className="cmp-local-dl-link" href={REC_ZIP_URL} download="rec.zip">
-                REC ZIP
-              </a>
-              <a className="cmp-local-dl-link" href={RECC_ZIP_URL} download="recc.zip">
-                RECC ZIP
-              </a>
-            </div>
-
             <p className="cmp-private-note">
-              <Icon name="lock" size={13} />
+              <Icon name="cpu" size={13} />
               <span>
-                If GitHub asks for access, the repository is still private. Make it public
-                (Settings → General → Change visibility), or use the two ZIPs above.
+                REC has no release asset: it is Python source, so the one path for REC is the
+                repository. Open <code>companion/</code> on GitHub, or take the whole repository
+                ZIP and keep the <code>companion/</code> folder.
               </span>
             </p>
 
@@ -371,17 +378,17 @@ export default function Companions() {
                 </div>
                 <a
                   className="btn btn-ghost btn-sm"
-                  href={RECC_GITHUB_URL}
+                  href={RECC_DOWNLOAD_URL}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  recc/ <Icon name="arrowUpRight" size={12} />
+                  recc-v{RECC_VERSION}.zip <Icon name="arrowUpRight" size={12} />
                 </a>
               </div>
               <ol className="cmp-steps">
                 <li>
-                  <b>Download or clone the repository</b> above, and keep the <code>recc/</code>{' '}
-                  folder on this computer.
+                  <b>Download the RECC ZIP</b> from the release above and unzip it. The folder{' '}
+                  <code>recc/</code> holds the extension.
                 </li>
                 <li>
                   <b>Open the extensions page.</b> Go to <code>chrome://extensions</code> (or{' '}
@@ -409,9 +416,9 @@ export default function Companions() {
                 Let an agent <em className="serif">work the timeline.</em>
               </h2>
               <p className="cmp-lede">
-                REC also runs <code>companion/mcp.py</code>, a Model Context Protocol server.
                 An agent such as Freebuff Desktop can read the open project, add layers, move a
-                3D camera and start a render. The project and its media stay in the browser.
+                3D camera and start a render. There are two paths, and both give the same ten
+                tools. The project and its media stay in the browser.
               </p>
             </header>
 
@@ -424,15 +431,15 @@ export default function Companions() {
                   ))}
                 </div>
                 <ul className="cmp-list">
-                  <Check>The agent asks REC; REC asks your open tab. No copy of the project.</Check>
+                  <Check>The agent asks the local server; it asks your open tab. No copy of the project.</Check>
                   <Check>Every change is one undo step: press Ctrl+Z to take it back.</Check>
-                  <Check>The tab must be open and paired, and REC must be running.</Check>
-                  <Check>RECC has no MCP server; use it for background renders.</Check>
+                  <Check>The tab must be open. With REC, it must also be paired.</Check>
+                  <Check>Both paths render the same plan, with the same limits.</Check>
                 </ul>
-                <CodeBlock title="start the MCP server" code={MCP_START_COMMAND} />
               </div>
               <div>
-                <CodeBlock title="Freebuff Desktop · MCP config" code={MCP_CONFIG_SNIPPET} />
+                <CodeBlock title="with REC · start the MCP server" code={MCP_START_COMMAND} />
+                <CodeBlock title="Freebuff Desktop · REC config" code={MCP_CONFIG_SNIPPET} />
                 <p className="cmp-install-note">
                   Change both paths to your checkout. <code>command</code> is{' '}
                   <code>python3</code> on macOS/Linux, <code>python</code> or{' '}
@@ -447,6 +454,34 @@ export default function Companions() {
                 >
                   Protocol reference <Icon name="arrowUpRight" size={12} />
                 </a>
+              </div>
+            </div>
+
+            <div className="cmp-mcp-grid">
+              <div className="cmp-card">
+                <h3>With RECC only: no Python</h3>
+                <p>
+                  A Manifest V3 extension cannot hold an MCP server: its service worker stops when
+                  it is idle, and it cannot listen on a port. So the MCP server is a small Node
+                  program, <code>tools/mcp-bridge/bridge.mjs</code>. It finds your open tab, and
+                  the tab hands each render to RECC. RECC renders in its offscreen document and
+                  saves the MP4 to your Downloads folder.
+                </p>
+                <ul className="cmp-list">
+                  <Check>Same ten tools: {MCP_BRIDGE_TOOLS.length} of them, same answers.</Check>
+                  <Check>No Python and no ffmpeg. Node 18 or newer, nothing to install.</Check>
+                  <Check>RECC renders; a 3D layer is refused, so use the in-tab export for those.</Check>
+                  <Check>Without REC, RECC holds the media in memory and stops at 64 MB per job.</Check>
+                </ul>
+                <CodeBlock title="start the bridge" code={MCP_BRIDGE_COMMAND} />
+              </div>
+              <div>
+                <CodeBlock title="Freebuff Desktop · RECC bridge config" code={MCP_BRIDGE_CONFIG_SNIPPET} />
+                <p className="cmp-install-note">
+                  Change the path to your checkout. Install RECC, open ReEdit in that browser, and
+                  keep the tab open. The bridge listens on <code>127.0.0.1:6972</code> and accepts
+                  only ReEdit origins.
+                </p>
               </div>
             </div>
           </section>
@@ -505,8 +540,8 @@ export default function Companions() {
                   </tr>
                   <tr>
                     <td>MCP for AI agents</td>
-                    <td className="yes">Yes</td>
-                    <td className="no">No</td>
+                    <td className="yes">Yes, companion/mcp.py</td>
+                    <td className="yes">Yes, tools/mcp-bridge</td>
                   </tr>
                   <tr>
                     <td>Privacy</td>
@@ -537,7 +572,7 @@ export default function Companions() {
                   <a className="btn btn-primary" href="#/editor">
                     <Icon name="play" size={15} /> Open the editor
                   </a>
-                  <a className="btn btn-outline" href={RECC_GITHUB_URL} target="_blank" rel="noreferrer">
+                  <a className="btn btn-outline" href={RECC_DOWNLOAD_URL} target="_blank" rel="noreferrer">
                     <Icon name="download" size={15} /> Download RECC
                   </a>
                 </div>
@@ -559,8 +594,8 @@ export default function Companions() {
                   </span>
                   <b>Settings → AI &amp; keys</b>
                   <p>
-                    <b>Local MCP via REC / RECC</b>: detect, pair and copy the MCP config
-                    without a cloud API key.
+                    <b>Local MCP via REC or RECC</b>: detect REC and RECC, pair REC, and copy the
+                    MCP config for either path, without a cloud API key.
                   </p>
                 </div>
               </div>

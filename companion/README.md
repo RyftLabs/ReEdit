@@ -216,6 +216,11 @@ RECC cannot draw WebGL (so no 3D layers) and, without REC, keeps the whole job
 in memory and stops at 64 MB of media. Steps, permissions and the full list of
 limits: [`../recc/README.md`](../recc/README.md).
 
+An agent can also reach RECC with no Python at all. An MV3 extension cannot hold
+an MCP server, so [`../tools/mcp-bridge/bridge.mjs`](../tools/mcp-bridge/bridge.mjs)
+is the server: it finds the open tab over `127.0.0.1:6972`, and the tab hands
+each request to RECC. The tools are the same ten as `mcp.py`.
+
 ## Limits (it fails instead of dying)
 
 REC refuses a job, with a plain message, when:

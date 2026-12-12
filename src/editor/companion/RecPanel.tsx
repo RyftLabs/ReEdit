@@ -34,7 +34,7 @@ import {
   type RecStatus,
 } from './client'
 import { renderClipSprite } from './sprite'
-import { COMPANIONS_HREF, RECC_GITHUB_URL } from '../../lib/companions'
+import { COMPANIONS_HREF, RECC_DOWNLOAD_URL } from '../../lib/companions'
 
 type Props = {
   project: Project
@@ -331,7 +331,7 @@ export default function RecPanel({ project, assets, width, height, fps, quality,
             <br />
             It prints a port and a one-use pairing code. Then press “Check again”.
             <br />
-            No Python? <a href={RECC_GITHUB_URL} target="_blank" rel="noreferrer">Get RECC on GitHub</a> or read the <a href={COMPANIONS_HREF} target="_blank" rel="noreferrer">setup guide</a>.
+            No Python? <a href={RECC_DOWNLOAD_URL} target="_blank" rel="noreferrer">Download RECC</a> or read the <a href={COMPANIONS_HREF} target="_blank" rel="noreferrer">setup guide</a>.
           </p>
         </>
       ) : state === 'mismatch' ? (
@@ -460,6 +460,7 @@ export default function RecPanel({ project, assets, width, height, fps, quality,
               {ready
                 ? 'it will use REC, because REC has more memory'
                 : 'it renders in the background, so a hidden tab keeps going'}.
+              {' '}An agent can render through it too: start the MCP bridge, no Python.
             </p>
             {reccBusy ? (
               <div className="ed-export-progress">
@@ -498,16 +499,16 @@ export default function RecPanel({ project, assets, width, height, fps, quality,
           <>
             <p className="ed-rec-help">
               <b>RECC</b> is not in this browser. Add the extension to render in the background,
-              even when you switch tabs. No Python.
+              even when you switch tabs, and to let an agent render with no Python.
             </p>
             <div className="ed-rec-recc-actions">
               <a
                 className="btn btn-ghost ed-rec-recc-go"
-                href={RECC_GITHUB_URL}
+                href={RECC_DOWNLOAD_URL}
                 target="_blank"
                 rel="noreferrer"
               >
-                <Icon name="download" size={14} /> Get RECC on GitHub
+                <Icon name="download" size={14} /> Download RECC
               </a>
               <a className="ed-rec-doc" href={COMPANIONS_HREF} target="_blank" rel="noreferrer">
                 Setup guide ↗

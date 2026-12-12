@@ -80,7 +80,7 @@ The current project is restored from browser storage on reload. Use **Export pro
 The same guide is in the running app: open **#/companions**, or read <https://edit.freebuff.site/#/companions>. Download from GitHub:
 
 - [REC source](https://github.com/RyftLabs/ReEdit/tree/main/companion)
-- [RECC extension](https://github.com/RyftLabs/ReEdit/tree/main/recc)
+- [RECC extension ZIP](https://github.com/RyftLabs/ReEdit/releases/download/v1.0.0/recc-v1.0.0.zip) ([release page](https://github.com/RyftLabs/ReEdit/releases/tag/v1.0.0))
 - [Whole repository as a ZIP](https://github.com/RyftLabs/ReEdit/archive/refs/heads/main.zip)
 
 The tab is limited by browser memory. For a long or heavy cut, ReEdit can hand the render to **REC (ReEdit Companion)** — a small Python program that runs on your own computer and encodes with ffmpeg. The in-tab export is unchanged; this is an extra option.
@@ -99,6 +99,10 @@ Open **Export → Video → Render on device**, enter the port and the one-use p
 A project that holds a 3D layer stays in the tab for now: REC says so plainly instead of dropping the layer, and you can still use the in-tab export.
 
 **No Python? Use RECC.** [recc/](recc/) is the same idea as a Chrome/Edge extension (Manifest V3, load unpacked): a **Render with RECC** button next to Render on device. It renders in an offscreen document, so a background tab does not throttle the export, and it hands the MP4 to `chrome.downloads`. If REC is running on the machine, RECC says **Render with RECC (via REC)** and lets REC do the work. It has the same plan and no format of its own; it cannot draw 3D layers, and without REC it stops at 64 MB of media. Steps and limits: [recc/README.md](recc/README.md).
+
+**An agent with no Python.** An MV3 extension cannot hold an MCP server, so [tools/mcp-bridge/bridge.mjs](tools/mcp-bridge/bridge.mjs) is the server: it finds the open tab over `127.0.0.1:6972`, and the tab hands each request to RECC. The agent gets the same ten tools, and RECC renders. See [tools/mcp-bridge/README.md](tools/mcp-bridge/README.md).
+
+The RECC ZIP is a release asset, built by `node tools/release/recc_zip.mjs --check` and never committed. See [tools/release/README.md](tools/release/README.md).
 
 REC binds to `127.0.0.1`, accepts only the ReEdit origin, and touches only local data: no telemetry, no cloud calls, no uploads. Titles, shapes, graphics, SVG marks and posters arrive as one PNG per clip, so ffmpeg does the compositing rather than per-frame canvas work.
 

@@ -15,6 +15,7 @@ import ProjectFileDialog from './ProjectFileDialog'
 import SettingsDialog from './settings/SettingsDialog'
 import { EditorToolProvider, useToolOverlay } from './EditorTools'
 import { startAgentBridge } from './companion/agentBridge'
+import { startReccAgentBridge } from './companion/reccAgentBridge'
 import { PanelCloseContext } from './panelClose'
 import { MEDIA_ACCEPT, projectDuration } from './model'
 import {
@@ -480,6 +481,8 @@ function EditorShell() {
   // Local agents (Freebuff Desktop through companion/mcp.py) reach this tab
   // through REC. The bridge is idle until REC is running and paired.
   useEffect(() => startAgentBridge(), [])
+  // The same agent channel through RECC, for a browser with no Python install.
+  useEffect(() => startReccAgentBridge(), [])
 
   useEffect(() => {
     if (exportOpen) {

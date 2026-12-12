@@ -1,9 +1,16 @@
-/* Settings → AI & keys → Local MCP via REC / RECC.
+/* Settings → AI & keys → Local MCP via REC or RECC.
  *
- * This is the no-API-key option. REC is the local Python program (renderer plus
- * MCP server); RECC is the browser extension (background renderer). The card
- * detects both, pairs REC, and copies the MCP config for an agent. Nothing is
- * stored except the same REC token the Export panel already uses.
+ * This is the no-API-key option. Two paths reach the same ten tools:
+ *
+ * - REC (Python) runs companion/mcp.py itself. The card detects REC, pairs it,
+ *   and copies that MCP config.
+ * - RECC (browser extension) cannot hold an MCP server, because an MV3 service
+ *   worker is stopped when idle and cannot listen on a port. So the MCP server
+ *   is tools/mcp-bridge/bridge.mjs on this computer; the open tab carries each
+ *   request to RECC, which renders in its offscreen document. The card shows
+ *   whether the bridge and RECC are both there, and copies that config.
+ *
+ * Nothing is stored except the same REC token the Export panel already uses.
  */
 
 import { useCallback, useEffect, useState } from 'react'
@@ -17,11 +24,15 @@ import {
   type RecStatus,
 } from '../companion/client'
 import { probeRecc, type ReccInfo } from '../companion/recc'
+import { currentReccAgentBridge, type BridgeStatus } from '../companion/reccAgentBridge'
 import {
   COMPANIONS_HREF,
+  MCP_BRIDGE_CONFIG_SNIPPET,
+  MCP_BRIDGE_TOOLS,
   MCP_CONFIG_SNIPPET,
   REC_GITHUB_URL,
-  RECC_GITHUB_URL,
+  RECC_DOWNLOAD_URL,
+  RECC_RELEASE_URL,
 } from '../../lib/companions'
 
 const memory = (mb: number | null | undefined) => {
@@ -45,12 +56,12 @@ export default function LocalMcp() {
   const [status, setStatus] = useState<RecStatus | null>(null)
   const [checking, setChecking] = useState(true)
   const [recc, setRecc] = useState<ReccInfo | null>(null)
-  const [reccChecked, setReccChecked] = useState(false)
+  const [bridge, setBridge] = useState<BridgeStatus>({ connected: false, recc: false, agent: false })
   const [port, setPort] = useState('6971')
   const [code, setCode] = useState('')
   const [pairing, setPairing] = useState(false)
   const [error, setError] = useState('')
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'rec' | 'recc' | ''>('')
 
   const refresh = useCallback(async () => {
     setChecking(true)
@@ -75,7 +86,6 @@ export default function LocalMcp() {
     probeRecc().then((info) => {
       if (!alive) return
       setRecc(info)
-      setReccChecked(true)
       if (!info) {
         window.setTimeout(() => {
           void probeRecc().then((late) => {
@@ -87,6 +97,13 @@ export default function LocalMcp() {
     return () => {
       alive = false
     }
+  }, [])
+
+  // The tab polls the MCP bridge every two seconds; this card reads that state.
+  useEffect(() => {
+    const bridgeNow = currentReccAgentBridge()
+    if (!bridgeNow) return
+    return bridgeNow.subscribe(setBridge)
   }, [])
 
   const doPair = async () => {
@@ -121,12 +138,12 @@ export default function LocalMcp() {
     void refresh()
   }
 
-  const copyConfig = async () => {
+  const copyConfig = async (which: 'rec' | 'recc') => {
     try {
-      await navigator.clipboard.writeText(MCP_CONFIG_SNIPPET)
-      setCopied(true)
+      await navigator.clipboard.writeText(which === 'rec' ? MCP_CONFIG_SNIPPET : MCP_BRIDGE_CONFIG_SNIPPET)
+      setCopied(which)
       toast('MCP config copied')
-      window.setTimeout(() => setCopied(false), 1600)
+      window.setTimeout(() => setCopied(''), 1600)
     } catch {
       toast('Copy was blocked. Select the config text instead.', { error: true })
     }
@@ -137,6 +154,16 @@ export default function LocalMcp() {
   const foundPort = status && status.state !== 'offline' ? status.port : null
   const ready = state === 'ready'
   const recState = checking && !status ? 'checking' : state
+  const bridgeReady = bridge.connected && bridge.recc
+  const reccState = bridgeReady
+    ? bridge.agent
+      ? 'An agent is connected'
+      : 'Ready for an agent'
+    : bridge.connected
+      ? 'Bridge is running, RECC is off'
+      : recc
+        ? 'Bridge is not running'
+        : 'Not installed'
 
   return (
     <div className="st-mcp">
@@ -257,40 +284,45 @@ export default function LocalMcp() {
           </span>
           <div className="st-mcp-copy">
             <b>RECC</b>
-            <em>Background renders · Chrome / Edge extension</em>
+            <em>Background renders and MCP through the bridge · Chrome / Edge extension</em>
           </div>
-          <span className={`st-ready ${recc ? 'ok' : ''}`}>
-            <Icon name={recc ? 'check' : 'lock'} size={12} />
-            {recc ? `Installed ${recc.version}` : reccChecked ? 'Not installed' : 'Checking'}
+          <span className={`st-ready ${bridgeReady ? 'ok' : ''}`}>
+            <Icon name={bridgeReady ? 'check' : 'lock'} size={12} />
+            {reccState}
           </span>
         </div>
-        <p className="st-mcp-line">
-          <i className={`st-mcp-dot ${recc ? 'on' : 'off'}`} />
-          {recc
-            ? ready
-              ? 'RECC will hand the job to REC, because REC has more memory.'
-              : 'RECC is ready. It renders in the background, so a hidden tab does not slow it down.'
-            : 'RECC is not in this browser. Add the extension to render in the background without Python. It has no MCP server; use REC for agents.'}
+        <p className={`st-mcp-line ${bridgeReady ? 'ok' : ''}`}>
+          <i className={`st-mcp-dot ${bridgeReady ? 'on' : recc ? 'idle' : 'off'}`} />
+          {!recc
+            ? 'RECC is not in this browser. Add the extension to render in the background and to let an agent render, with no Python install.'
+            : bridgeReady
+              ? `RECC ${recc.version} and the MCP bridge are both ready. An agent gets the same ten tools; RECC renders in its offscreen document and saves the MP4 to your Downloads folder.`
+              : `RECC ${recc.version} is in this browser. For an agent, start the MCP bridge on this computer: ${MCP_BRIDGE_TOOLS.length} tools, no Python.`}
         </p>
+        {recc && !bridgeReady && (
+          <p className="st-mcp-line">
+            <i className="st-mcp-dot idle" />
+            In a terminal, in the ReEdit folder: <code>node tools/mcp-bridge/bridge.mjs</code>. Keep
+            this tab open.
+          </p>
+        )}
         <div className="st-mcp-actions">
           <a
             className="btn btn-outline btn-sm"
-            href={RECC_GITHUB_URL}
+            href={RECC_DOWNLOAD_URL}
             target="_blank"
             rel="noreferrer"
           >
-            <Icon name="download" size={13} /> RECC on GitHub
+            <Icon name="download" size={13} /> Download RECC
           </a>
-          {!recc && (
-            <a className="st-mcp-link" href={COMPANIONS_HREF} target="_blank" rel="noreferrer">
-              Install steps <Icon name="arrowUpRight" size={12} />
-            </a>
-          )}
-          <a className="st-mcp-link" href={REC_GITHUB_URL} target="_blank" rel="noreferrer">
-            REC on GitHub <Icon name="arrowUpRight" size={12} />
+          <a className="st-mcp-link" href={RECC_RELEASE_URL} target="_blank" rel="noreferrer">
+            Release notes <Icon name="arrowUpRight" size={12} />
           </a>
           <a className="st-mcp-link" href={COMPANIONS_HREF} target="_blank" rel="noreferrer">
             Companion guide <Icon name="arrowUpRight" size={12} />
+          </a>
+          <a className="st-mcp-link" href={REC_GITHUB_URL} target="_blank" rel="noreferrer">
+            REC on GitHub <Icon name="arrowUpRight" size={12} />
           </a>
         </div>
       </div>
@@ -298,12 +330,32 @@ export default function LocalMcp() {
       <div className="st-mcp-config">
         <div className="st-mcp-config-head">
           <div>
-            <span className="st-eyebrow">For an AI agent</span>
+            <span className="st-eyebrow">For an AI agent · with RECC only</span>
+            <b>MCP bridge config</b>
+          </div>
+          <button type="button" className="st-mcp-copybtn" onClick={() => void copyConfig('recc')}>
+            <Icon name={copied === 'recc' ? 'check' : 'copy'} size={12} />
+            {copied === 'recc' ? 'Copied' : 'Copy config'}
+          </button>
+        </div>
+        <pre>{MCP_BRIDGE_CONFIG_SNIPPET}</pre>
+        <p>
+          Paste this into Freebuff Desktop’s MCP settings, or another MCP client, and change the
+          path to your checkout. Start the bridge, install RECC, and keep this tab open. The bridge
+          is the MCP server; RECC renders. No Python and no ffmpeg are needed. A 3D layer is refused
+          by RECC, so use the in-tab export for those.
+        </p>
+      </div>
+
+      <div className="st-mcp-config">
+        <div className="st-mcp-config-head">
+          <div>
+            <span className="st-eyebrow">For an AI agent · with REC</span>
             <b>MCP config</b>
           </div>
-          <button type="button" className="st-mcp-copybtn" onClick={() => void copyConfig()}>
-            <Icon name={copied ? 'check' : 'copy'} size={12} />
-            {copied ? 'Copied' : 'Copy config'}
+          <button type="button" className="st-mcp-copybtn" onClick={() => void copyConfig('rec')}>
+            <Icon name={copied === 'rec' ? 'check' : 'copy'} size={12} />
+            {copied === 'rec' ? 'Copied' : 'Copy config'}
           </button>
         </div>
         <pre>{MCP_CONFIG_SNIPPET}</pre>
