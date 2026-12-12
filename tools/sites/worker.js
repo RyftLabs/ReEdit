@@ -1,19 +1,19 @@
 // ReEdit static shell for Freebuff Sites.
 //
-// A missing file (an asset, a ZIP, a model) answers 404 instead of the app
-// shell, so a broken download link cannot arrive as a 200 HTML page. Only
-// extension-less navigation routes fall back to index.html for the SPA router.
+// Assets are matched by the platform first. Only a navigation request (no file
+// extension) falls back to index.html for the SPA router, so a missing asset,
+// ZIP or model can never arrive as a 200 HTML page.
 const EXTENSION = /\.[a-z0-9]{1,8}$/i
-const FILE_DIRS = ['/assets/', '/3d/', '/companions/']
 
 export default {
   async fetch(request, env) {
     const response = await env.ASSETS.fetch(request)
-    if (response.status !== 404) return response
+    if (response.status < 400) return response
     const url = new URL(request.url)
-    const isFile =
-      EXTENSION.test(url.pathname) || FILE_DIRS.some((dir) => url.pathname.startsWith(dir))
-    if (isFile) return response
-    return env.ASSETS.fetch(new Request(new URL('/index.html', url.origin), request))
+    if (EXTENSION.test(url.pathname)) {
+      return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } })
+    }
+    const shell = await env.ASSETS.fetch(new Request(new URL('/index.html', url.origin), request))
+    return shell.status < 400 ? shell : response
   },
 }
