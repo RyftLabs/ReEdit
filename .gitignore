@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 node_modules/
+
+# Site deploy staging (copied from dist/, rebuilt each deploy)
+tools/sites/assets/
