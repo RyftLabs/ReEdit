@@ -1,19 +1,18 @@
 // ReEdit static shell for Freebuff Sites.
 //
-// Assets are matched by the platform first. Only a navigation request (no file
-// extension) falls back to index.html for the SPA router, so a missing asset,
-// ZIP or model can never arrive as a 200 HTML page.
+// Assets are matched by the platform before the Worker runs, so inside the
+// Worker a 404 means the file is genuinely missing. A navigation request (no
+// file extension) falls back to index.html for the SPA router; any request for
+// a file answers a plain 404, so a broken download cannot arrive as a 200 page.
 const EXTENSION = /\.[a-z0-9]{1,8}$/i
 
 export default {
   async fetch(request, env) {
-    const response = await env.ASSETS.fetch(request)
-    if (response.status < 400) return response
     const url = new URL(request.url)
-    if (EXTENSION.test(url.pathname)) {
-      return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } })
+    if (!EXTENSION.test(url.pathname)) {
+      const shell = await env.ASSETS.fetch(new Request(new URL('/index.html', url.origin), request))
+      if (shell.status < 400) return shell
     }
-    const shell = await env.ASSETS.fetch(new Request(new URL('/index.html', url.origin), request))
-    return shell.status < 400 ? shell : response
+    return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } })
   },
 }
