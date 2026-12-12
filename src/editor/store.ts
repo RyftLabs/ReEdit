@@ -518,8 +518,11 @@ export async function importFiles(files: File[], options?: { at?: number; trackI
   }
   setState({ importing: false })
   if (failed.length) {
+    const advice = failed.some((name) => isModelFilename(name))
+      ? 'Check that each 3D file is a valid GLB, GLTF or OBJ.'
+      : 'Try MP4 (H.264) or WebM.'
     toast(
-      `Could not read ${failed[0]}${failed.length > 1 ? ` and ${failed.length - 1} more file${failed.length > 2 ? 's' : ''}` : ''}. Try MP4 (H.264) or WebM.`,
+      `Could not read ${failed[0]}${failed.length > 1 ? ` and ${failed.length - 1} more file${failed.length > 2 ? 's' : ''}` : ''}. ${advice}`,
       { error: true },
     )
   }

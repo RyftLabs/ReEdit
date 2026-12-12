@@ -34,6 +34,7 @@ import {
   type RecStatus,
 } from './client'
 import { renderClipSprite } from './sprite'
+import { COMPANIONS_HREF, RECC_GITHUB_URL } from '../../lib/companions'
 
 type Props = {
   project: Project
@@ -305,9 +306,14 @@ export default function RecPanel({ project, assets, width, height, fps, quality,
           <Icon name="cpu" size={13} />
           <b>Render on device</b>
         </span>
-        <button className="ed-rec-refresh" onClick={() => void refresh()} disabled={checking || busy}>
-          {checking ? <Spinner size={11} /> : 'Check again'}
-        </button>
+        <div className="ed-rec-head-actions">
+          <a className="ed-rec-doc" href={COMPANIONS_HREF} target="_blank" rel="noreferrer">
+            Setup guide ↗
+          </a>
+          <button className="ed-rec-refresh" onClick={() => void refresh()} disabled={checking || busy}>
+            {checking ? <Spinner size={11} /> : 'Check again'}
+          </button>
+        </div>
       </div>
 
       {checking && !status ? (
@@ -324,6 +330,8 @@ export default function RecPanel({ project, assets, width, height, fps, quality,
             In a terminal, in the ReEdit folder: <code>python3 companion/rec.py</code>
             <br />
             It prints a port and a one-use pairing code. Then press “Check again”.
+            <br />
+            No Python? <a href={RECC_GITHUB_URL} target="_blank" rel="noreferrer">Get RECC on GitHub</a> or read the <a href={COMPANIONS_HREF} target="_blank" rel="noreferrer">setup guide</a>.
           </p>
         </>
       ) : state === 'mismatch' ? (
@@ -444,46 +452,70 @@ export default function RecPanel({ project, assets, width, height, fps, quality,
         </button>
       )}
 
-      {recc && (
-        <div className="ed-rec-recc">
-          <p className="ed-rec-help">
-            <b>RECC</b> {recc.version} is in this browser
-            {ready ? ' · it will use REC, because REC has more memory' : ' · it renders in the background'}.
-          </p>
-          {reccBusy ? (
-            <div className="ed-export-progress">
-              <div className="ed-export-progress-head">
-                <span>
-                  <Icon name="cpu" size={13} /> {reccPhase}…
-                </span>
-                <b className="mono">{Math.round(reccPercent)}%</b>
-              </div>
-              <div className="ed-export-bar">
-                <i style={{ width: `${Math.max(2, reccPercent)}%` }} />
-              </div>
-              <button className="ed-export-cancel" onClick={() => reccAbort.current?.abort()}>
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              className="btn btn-ghost ed-rec-recc-go"
-              onClick={() => void runWithRecc()}
-              disabled={busy || built.blocked !== null || checking}
-            >
-              <Icon name="cpu" size={14} />
-              Render with RECC{ready ? ' (via REC)' : ''}
-            </button>
-          )}
-          {reccResult && (
-            <p className="ed-export-done">
-              <Icon name="check" size={13} /> RECC saved {formatBytes(reccResult.bytes)} to your Downloads folder as{' '}
-              <span className="mono">{reccResult.filename}</span>
-              {reccResult.audio ? '' : ' (no sound)'}
+      <div className="ed-rec-recc">
+        {recc ? (
+          <>
+            <p className="ed-rec-help">
+              <b>RECC</b> {recc.version} is in this browser ·{' '}
+              {ready
+                ? 'it will use REC, because REC has more memory'
+                : 'it renders in the background, so a hidden tab keeps going'}.
             </p>
-          )}
-        </div>
-      )}
+            {reccBusy ? (
+              <div className="ed-export-progress">
+                <div className="ed-export-progress-head">
+                  <span>
+                    <Icon name="cpu" size={13} /> {reccPhase}…
+                  </span>
+                  <b className="mono">{Math.round(reccPercent)}%</b>
+                </div>
+                <div className="ed-export-bar">
+                  <i style={{ width: `${Math.max(2, reccPercent)}%` }} />
+                </div>
+                <button className="ed-export-cancel" onClick={() => reccAbort.current?.abort()}>
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                className="btn btn-ghost ed-rec-recc-go"
+                onClick={() => void runWithRecc()}
+                disabled={busy || built.blocked !== null || checking}
+              >
+                <Icon name="cpu" size={14} />
+                Render with RECC{ready ? ' (via REC)' : ''}
+              </button>
+            )}
+            {reccResult && (
+              <p className="ed-export-done">
+                <Icon name="check" size={13} /> RECC saved {formatBytes(reccResult.bytes)} to your Downloads folder as{' '}
+                <span className="mono">{reccResult.filename}</span>
+                {reccResult.audio ? '' : ' (no sound)'}
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="ed-rec-help">
+              <b>RECC</b> is not in this browser. Add the extension to render in the background,
+              even when you switch tabs. No Python.
+            </p>
+            <div className="ed-rec-recc-actions">
+              <a
+                className="btn btn-ghost ed-rec-recc-go"
+                href={RECC_GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Icon name="download" size={14} /> Get RECC on GitHub
+              </a>
+              <a className="ed-rec-doc" href={COMPANIONS_HREF} target="_blank" rel="noreferrer">
+                Setup guide ↗
+              </a>
+            </div>
+          </>
+        )}
+      </div>
 
       {error && <p className="ed-export-error">{error}</p>}
       {result && (

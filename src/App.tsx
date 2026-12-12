@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { SiteFooter, SiteNav } from './components/SiteNav'
 import { ToolPage } from './components/ToolPage'
 import EditorPage from './editor/EditorPage'
+import Companions from './pages/Companions'
 import Home from './pages/Home'
 import ToolsIndex from './pages/Tools'
 import { useLite } from './lib/lite'
@@ -73,6 +74,7 @@ export default function App() {
       {route.name === 'tools' && <ToolsIndex />}
       {route.name === 'tool' && <ToolRoute id={route.id} />}
       {route.name === 'editor' && <EditorPage />}
+      {route.name === 'companions' && <Companions />}
       {route.name === 'notfound' && <NotFound />}
       <ToastHost />
     </>

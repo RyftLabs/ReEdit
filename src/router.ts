@@ -5,6 +5,7 @@ export type Route =
   | { name: 'tools'; category?: string; query?: string }
   | { name: 'tool'; id: string }
   | { name: 'editor' }
+  | { name: 'companions' }
   | { name: 'notfound'; path: string }
 
 export function parseHash(hash: string): Route {
@@ -25,6 +26,7 @@ export function parseHash(hash: string): Route {
     return { name: 'tools', category: params.get('category') ?? undefined, query: params.get('q') ?? undefined }
   }
   if (parts[0] === 'editor') return { name: 'editor' }
+  if (parts[0] === 'companions') return { name: 'companions' }
   return { name: 'notfound', path: clean }
 }
 

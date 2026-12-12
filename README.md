@@ -57,7 +57,7 @@ ReEdit uses hash routing, so the static build works on any host without rewrite 
 
 ## Editor workflow
 
-1. Open the editor and import video, images or audio into the media library.
+1. Open the editor and import video, images, audio or a 3D model (GLB, glTF or OBJ) into the media library.
 2. Drag media to a track, or use the timeline tools to place clips.
 3. Trim with in/out points, split at the playhead, and drag clips to reposition them.
 4. Style clips in the inspector: transform, crop, speed, volume, look, adjustments, transitions and motion effects.
@@ -76,6 +76,12 @@ The current project is restored from browser storage on reload. Use **Export pro
 - Speed-adjusted tool exports and screen recordings use MediaRecorder plus an in-place MP4 duration-header repair, so the container reports the real recording length.
 
 ## Render on device (REC)
+
+The same guide is in the running app: open **#/companions**, or read <https://edit.freebuff.site/#/companions>. Download from GitHub:
+
+- [REC source](https://github.com/RyftLabs/ReEdit/tree/main/companion)
+- [RECC extension](https://github.com/RyftLabs/ReEdit/tree/main/recc)
+- [Whole repository as a ZIP](https://github.com/RyftLabs/ReEdit/archive/refs/heads/main.zip)
 
 The tab is limited by browser memory. For a long or heavy cut, ReEdit can hand the render to **REC (ReEdit Companion)** — a small Python program that runs on your own computer and encodes with ffmpeg. The in-tab export is unchanged; this is an extra option.
 

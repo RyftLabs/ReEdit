@@ -88,7 +88,7 @@ export default function SavedKeys() {
             <b>No key saved yet</b>
             <p>
               Add a key for OpenAI, Anthropic, Gemini, Groq or any OpenAI-compatible endpoint.
-              It is stored only in this browser.
+              It is stored only in this browser. No key? Use Local MCP via REC or RECC below.
             </p>
           </div>
           <Button size="sm" variant="primary" icon="plus" onClick={beginAdd}>

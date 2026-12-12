@@ -7,6 +7,7 @@ import {
   providerById,
   type ProviderId,
 } from '../director/providers'
+import LocalMcp from './LocalMcp'
 import SavedKeys from './SavedKeys'
 import { selectProvider, updateSettings, useSettingsStore } from './store'
 
@@ -130,6 +131,20 @@ export default function AiSettings() {
                         </em>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      className="st-mcp-jump"
+                      onClick={() =>
+                        document.getElementById('st-local-mcp')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      }
+                    >
+                      <Icon name="cpu" size={15} />
+                      <span>
+                        <b>Local MCP via REC / RECC</b>
+                        <em>No API key · local renderer and agent connection</em>
+                      </span>
+                      <Icon name="arrowDown" size={14} />
+                    </button>
                   </div>
                 </section>
 
@@ -137,6 +152,19 @@ export default function AiSettings() {
                   <div className="st-panel st-panel-keys">
                     <SavedKeys />
                   </div>
+                </section>
+
+                <section className="st-section" id="st-local-mcp">
+                  <header className="st-section-head">
+                    <span className="st-eyebrow">No API key</span>
+                    <h2>Local MCP via REC or RECC</h2>
+                    <p>
+                      Connect the editor to a local companion instead of a cloud key. REC renders
+                      with ffmpeg and opens an MCP server for an AI agent; RECC renders in the
+                      background in this browser. Both stay on this machine.
+                    </p>
+                  </header>
+                  <LocalMcp />
                 </section>
 
                 <section className="st-section">

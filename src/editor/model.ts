@@ -10,6 +10,10 @@ import { DEFAULT_MODEL, type ModelProps } from '../lib/model3d'
 export type { TextAnimation }
 export type { ModelProps }
 
+/** The one file-picker contract for every media import path. */
+export const MEDIA_ACCEPT =
+  'video/*,image/*,audio/*,.glb,.gltf,.obj,model/gltf-binary,model/gltf+json'
+
 export type AssetKind = 'video' | 'image' | 'audio' | 'model'
 
 export type Asset = {

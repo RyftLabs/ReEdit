@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Button, Icon, IconButton, Slider, type IconName } from '../ui/kit'
 import { NEUTRAL_ADJUST, TRANSITIONS, buildFilter, LOOKS } from '../lib/looks'
-import { previousClip, type ShapeProps } from './model'
+import { MEDIA_ACCEPT, previousClip, type ShapeProps } from './model'
 import { formatBytes, formatShort } from '../lib/utils'
 import { TOOLS, TOOL_CATEGORIES } from '../tools/catalog'
 import { TEXT_PRESETS } from './textPresets'
@@ -221,7 +221,7 @@ export default function Library() {
               )}
               <p className="lib-tip">
                 <Icon name="info" size={12} /> Clips land on <b>{videoTracks.find((t) => t.id === targetTrack)?.name ?? 'Video 1'}</b> at
-                the playhead. Drag clip edges to trim.
+                the playhead. Drag clip edges to trim. 3D files (GLB, GLTF, OBJ) are supported too.
               </p>
             </>
           )}
@@ -487,7 +487,7 @@ export default function Library() {
         type="file"
         hidden
         multiple
-        accept="video/*,image/*,audio/*,.glb,.gltf,.obj,model/gltf-binary,model/gltf+json"
+        accept={MEDIA_ACCEPT}
         onChange={(e) => {
           void importMedia(Array.from(e.target.files ?? []))
           e.target.value = ''

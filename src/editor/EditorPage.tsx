@@ -16,7 +16,7 @@ import SettingsDialog from './settings/SettingsDialog'
 import { EditorToolProvider, useToolOverlay } from './EditorTools'
 import { startAgentBridge } from './companion/agentBridge'
 import { PanelCloseContext } from './panelClose'
-import { projectDuration } from './model'
+import { MEDIA_ACCEPT, projectDuration } from './model'
 import {
   addTextClip,
   canRedo,
@@ -288,7 +288,7 @@ function ProjectMenu({
         </button>
         <button onClick={onImportMedia}>
           <Icon name="film" size={15} />
-          <span><b>Import media</b><em>Video, photos or audio</em></span>
+          <span><b>Import media</b><em>Video, photos, audio or 3D model</em></span>
         </button>
       </div>
       <div className="ed-project-menu-actions">
@@ -296,6 +296,7 @@ function ProjectMenu({
         <button onClick={onLab}><Icon name="wand" size={14} /> Motion Lab</button>
         <button onClick={onTools}><Icon name="tools" size={14} /> Tools</button>
         <button onClick={onSettings}><Icon name="settings" size={14} /> Settings</button>
+        <button onClick={() => { location.hash = '#/companions' }}><Icon name="cpu" size={14} /> REC / RECC</button>
         <button onClick={onExport}><Icon name="download" size={14} /> Export video</button>
         <button onClick={onToggleLeft}><Icon name="grid" size={14} /> {showLeft ? 'Hide media' : 'Show media'}</button>
         <button onClick={onToggleRight}><Icon name="sliders" size={14} /> {showRight ? 'Hide inspector' : 'Show inspector'}</button>
@@ -581,7 +582,7 @@ function EditorShell() {
         type="file"
         hidden
         multiple
-        accept="video/*,image/*,audio/*,.glb,.gltf,.obj,model/gltf-binary,model/gltf+json"
+        accept={MEDIA_ACCEPT}
         aria-label="Import media into the project"
         onChange={(event) => {
           const files = Array.from(event.target.files ?? [])

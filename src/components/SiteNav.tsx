@@ -51,6 +51,7 @@ export function SiteNav() {
         <nav className="nav-links" aria-label="Primary">
           <a href="#/editor">Editor</a>
           <a href="#/tools">Tools</a>
+          <a href="#/companions">Companions</a>
           <a href="#/#director">Director</a>
           <a href="#/#suite">Suite</a>
           <a href="#/#privacy">Privacy</a>
@@ -93,6 +94,7 @@ export function SiteNav() {
         >
           <a href="#/editor">Editor</a>
           <a href="#/tools">All {TOOLS.length} tools</a>
+          <a href="#/companions">Companions · REC / RECC</a>
           <a href="#/#director">Director</a>
           <a href="#/#suite">Suite</a>
           <a href="#/#privacy">Privacy</a>
@@ -158,6 +160,7 @@ export function SiteFooter() {
           <a href="#/editor">Video editor</a>
           <a href="#/editor?director=1">Director</a>
           <a href="#/tools">All {TOOLS.length} tools</a>
+          <a href="#/companions">REC / RECC companions</a>
           <a href="#/#suite">Popular tools</a>
           <a href="#/#privacy">How it works</a>
         </div>

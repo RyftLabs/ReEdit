@@ -3,6 +3,7 @@ import { Icon, Segmented, Spinner, toast } from '../ui/kit'
 import { autoBitrate, canRecord, pickFormat, supportedFormats } from '../lib/videoCapture'
 import { canEncodeMp4 } from '../lib/mp4Export'
 import { downloadBlob, formatBytes, formatShort, safeName } from '../lib/utils'
+import { COMPANIONS_HREF } from '../lib/companions'
 import { outputSize, projectDuration } from './model'
 import { useEditorState } from './store'
 import { exportProjectGif, exportProjectVideo, exportStillFrame } from './exportProject'
@@ -280,6 +281,15 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
                   The browser encodes in real time, so a {formatShort(total)} cut takes about{' '}
                   {formatShort(total)} to render. Keep this tab in front. Chromium writes Opus audio
                   inside MP4; choose WebM if a player rejects it.
+                </span>
+              </div>
+
+              <div className="ed-export-speed">
+                <Icon name="bolt" size={13} />
+                <span>
+                  <b>Built for long cuts.</b> REC renders with ffmpeg on this computer; RECC keeps
+                  rendering in a background page. Both work outside this tab, and REC streams media
+                  from disk. <a href={COMPANIONS_HREF} target="_blank" rel="noreferrer">Set up REC or RECC →</a>
                 </span>
               </div>
 

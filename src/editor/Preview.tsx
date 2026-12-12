@@ -6,7 +6,7 @@ import { useLite } from '../lib/lite'
 import { clamp, formatShort, timecode } from '../lib/utils'
 import { focusKey, primeModel, registerModelSource, setModelLayerVisible } from '../lib/model3d'
 import type { Asset, Clip } from './model'
-import { activeClipsAt, audioClipsAt, projectDuration } from './model'
+import { MEDIA_ACCEPT, activeClipsAt, audioClipsAt, projectDuration } from './model'
 import { renderFrame } from './render'
 import {
   beginGesture,
@@ -400,7 +400,7 @@ export default function Preview() {
         <input
           ref={fileRef}
           type="file"
-          accept="video/*,image/*,audio/*,.glb,.gltf,.obj,model/gltf-binary,model/gltf+json"
+          accept={MEDIA_ACCEPT}
           multiple
           hidden
           onChange={(e) => {

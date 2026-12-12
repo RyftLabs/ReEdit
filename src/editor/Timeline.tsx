@@ -9,7 +9,7 @@ import { Icon, IconButton, type IconName } from '../ui/kit'
 import { clamp, formatShort, pickFiles } from '../lib/utils'
 import { lookById, transitionById } from '../lib/looks'
 import type { Asset, Clip, Track } from './model'
-import { canPlaceClip, clipEnd, clipsOnTrack, projectDuration } from './model'
+import { MEDIA_ACCEPT, canPlaceClip, clipEnd, clipsOnTrack, projectDuration } from './model'
 import {
   addOverlayTrack,
   addTextClip,
@@ -418,7 +418,7 @@ export default function Timeline() {
   }
 
   const addMedia = async () => {
-    const files = await pickFiles('video/*,image/*,audio/*', true)
+    const files = await pickFiles(MEDIA_ACCEPT, true)
     if (files.length) await importFiles(files, { at: playhead })
   }
 
@@ -442,7 +442,11 @@ export default function Timeline() {
             <IconButton icon="redo" label="Redo" onClick={redo} disabled={!canRedo()} />
             <span className="tl2-div" />
           </div>
-          <button className="tl2-tool primary" onClick={addMedia}>
+          <button
+            className="tl2-tool primary"
+            onClick={addMedia}
+            title="Add video, image, audio or 3D file (GLB, GLTF, OBJ)"
+          >
             <Icon name="plus" size={14} /> <span>Media</span>
           </button>
           <button className="tl2-tool" onClick={() => addTextClip({ text: 'Your title here' })}>
@@ -655,7 +659,7 @@ export default function Timeline() {
                           ? 'Add a title from the Text panel'
                           : track.kind === 'audio'
                             ? 'Soundtrack and voiceover'
-                            : 'Drop clips here'}
+                            : 'Drop clips or a 3D file here'}
                       </span>
                     )}
                   </div>
