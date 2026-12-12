@@ -7,7 +7,8 @@ The app combines a multi-track editor, an optional bring-your-own-key AI Directo
 ## Highlights
 
 - **Multi-track editor** — video, overlay, text and audio tracks with trimming, splitting, magnetic snapping, per-clip transforms, crop, speed and volume.
-- **Cinematic finishing** — 38 looks, 47 transitions, grain, vignette, colour adjustments, 11 shape primitives, animated titles and SVG marks.
+- **Cinematic finishing** — 38 looks, 47 transitions, grain, vignette, colour adjustments, 11 shape primitives, arrows, animated titles and SVG marks.
+- **3D layers** — import glTF, GLB or OBJ (three.js loads as a lazy chunk), animate the model with scale, position, rotation and a turntable, set Start and End camera poses with five easing curves, choose a light preset and strength, pick a background including transparent, and set quality to low, medium or high. Titles and arrows composite on top.
 - **AI Director (optional)** — describe an edit and let a model you choose plan the cut. Requests go directly from the browser to your provider; ReEdit never proxies or stores the key.
 - **Motion Lab** — generate motion graphics, SVG marks, titles and deterministic still posters locally, with an optional AI-assisted design brief.
 - **Seven project aspect ratios and up to 4K export** — landscape, vertical, square, portrait, classic, ultrawide and anamorphic; 720p, 1080p, 1440p or 2160p MP4, WebM or GIF.
@@ -60,7 +61,7 @@ ReEdit uses hash routing, so the static build works on any host without rewrite 
 2. Drag media to a track, or use the timeline tools to place clips.
 3. Trim with in/out points, split at the playhead, and drag clips to reposition them.
 4. Style clips in the inspector: transform, crop, speed, volume, look, adjustments, transitions and motion effects.
-5. Add titles, shapes, graphics, SVG marks or generated stills on the overlay and text tracks.
+5. Add titles, shapes, arrows, graphics, SVG marks, 3D models or generated stills on the overlay and text tracks.
 6. Open Export, choose MP4, WebM or GIF, set resolution, frame rate and quality, then render locally.
 
 The current project is restored from browser storage on reload. Use **Export project** to create a portable `.ryf` archive; the passphrase is never stored and cannot be recovered.
@@ -73,6 +74,23 @@ The current project is restored from browser storage on reload. Use **Export pro
 - **WebM** uses the browser's MediaRecorder pipeline and is the widest fallback for browsers without MP4 encoding support.
 - **GIF** covers the first 8 seconds and up to 160 frames.
 - Speed-adjusted tool exports and screen recordings use MediaRecorder plus an in-place MP4 duration-header repair, so the container reports the real recording length.
+
+## Render on device (REC)
+
+The tab is limited by browser memory. For a long or heavy cut, ReEdit can hand the render to **REC (ReEdit Companion)** — a small Python program that runs on your own computer and encodes with ffmpeg. The in-tab export is unchanged; this is an extra option.
+
+```bash
+python3 companion/rec.py        # start it, then use the port and code it prints
+```
+
+Open **Export → Video → Render on device**, enter the port and the one-use pairing code, and press Render. REC composites the layers, positions, opacity, fades and audio mix with ffmpeg and writes MP4 (H.264 + AAC) into its output folder, reporting real progress from ffmpeg; Cancel stops it. It needs only Python 3 and ffmpeg.
+
+- [companion/README.md](companion/README.md) — install, start, pair, Raspberry Pi 5 steps, limits, what data it touches, uninstall.
+- [companion/PROTOCOL.md](companion/PROTOCOL.md) — every message, with examples.
+
+A project that holds a 3D layer stays in the tab for now: REC says so plainly instead of dropping the layer, and you can still use the in-tab export.
+
+REC binds to `127.0.0.1`, accepts only the ReEdit origin, and touches only local data: no telemetry, no cloud calls, no uploads. Titles, shapes, graphics, SVG marks and posters arrive as one PNG per clip, so ffmpeg does the compositing rather than per-frame canvas work.
 
 ## AI Director
 

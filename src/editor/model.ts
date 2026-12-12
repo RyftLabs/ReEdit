@@ -5,10 +5,12 @@ import { DEFAULT_FX, type ClipFx, type TextAnimation } from '../lib/animations'
 import { DEFAULT_GRAPHIC, type GraphicProps } from '../lib/graphics'
 import { DEFAULT_POSTER, type PosterSpec } from '../lib/posters'
 import { DEFAULT_SVG, type SvgProps } from '../lib/svg'
+import { DEFAULT_MODEL, type ModelProps } from '../lib/model3d'
 
 export type { TextAnimation }
+export type { ModelProps }
 
-export type AssetKind = 'video' | 'image' | 'audio'
+export type AssetKind = 'video' | 'image' | 'audio' | 'model'
 
 export type Asset = {
   id: string
@@ -77,7 +79,23 @@ export type ShapeProps = {
   blend: 'normal' | 'screen' | 'multiply' | 'overlay'
 }
 
-export type ClipKind = 'media' | 'text' | 'shape' | 'graphic' | 'svg' | 'poster'
+export type ArrowProps = {
+  /** Start and end in frame fractions: 0 is the left/top edge, 1 the right/bottom. */
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  color: string
+  /** Percent of the frame height. */
+  thickness: number
+  /** Percent of the frame height. */
+  headSize: number
+  opacity: number
+  /** Degrees around the start point. */
+  rotation: number
+}
+
+export type ClipKind = 'media' | 'text' | 'shape' | 'graphic' | 'svg' | 'poster' | 'model' | 'arrow'
 
 export type Clip = {
   id: string
@@ -105,6 +123,10 @@ export type Clip = {
   svg?: SvgProps
   /** A deterministic still rendered locally — Director's Motion Lab output. */
   poster?: PosterSpec
+  /** A 3D model layer, rendered live and into the export. */
+  model?: ModelProps
+  /** A line plus head drawn over anything below it. */
+  arrow?: ArrowProps
 }
 
 export type Project = {
@@ -145,6 +167,18 @@ export const DEFAULT_TEXT: TextProps = {
   lineHeight: 1.12,
   animation: 'fade',
   italic: false,
+}
+
+export const DEFAULT_ARROW: ArrowProps = {
+  x1: 0.3,
+  y1: 0.42,
+  x2: 0.62,
+  y2: 0.58,
+  color: '#c8ff4d',
+  thickness: 0.5,
+  headSize: 2.4,
+  opacity: 100,
+  rotation: 0,
 }
 
 export const DEFAULT_SHAPE: ShapeProps = {
@@ -333,6 +367,57 @@ export function makeSvgClip(
     transition: { type: 'none', duration: 0.6 },
     fx: { ...DEFAULT_FX },
     svg: props,
+  }
+}
+
+export function makeModelClip(
+  asset: Asset,
+  start: number,
+  trackId = 'video',
+  duration = 6,
+): Clip {
+  return {
+    id: uid(),
+    trackId,
+    kind: 'model',
+    assetId: asset.id,
+    name: asset.name.replace(/\.[^.]+$/, '').slice(0, 32) || '3D model',
+    start,
+    duration,
+    in: 0,
+    speed: 1,
+    volume: 100,
+    opacity: 100,
+    look: 'none',
+    lookIntensity: 100,
+    adjustments: { ...NEUTRAL_ADJUST },
+    transform: { ...DEFAULT_TRANSFORM },
+    transition: { type: 'none', duration: 0.6 },
+    fx: { ...DEFAULT_FX },
+    model: { ...DEFAULT_MODEL, cameraStart: { ...DEFAULT_MODEL.cameraStart }, cameraEnd: { ...DEFAULT_MODEL.cameraEnd } },
+  }
+}
+
+export function makeArrowClip(start: number, arrow: Partial<ArrowProps> = {}, duration = 4): Clip {
+  const shape = { ...DEFAULT_ARROW, ...arrow }
+  return {
+    id: uid(),
+    trackId: 'overlay',
+    kind: 'arrow',
+    name: 'Arrow',
+    start,
+    duration,
+    in: 0,
+    speed: 1,
+    volume: 100,
+    opacity: 100,
+    look: 'none',
+    lookIntensity: 100,
+    adjustments: { ...NEUTRAL_ADJUST },
+    transform: { ...DEFAULT_TRANSFORM },
+    transition: { type: 'none', duration: 0.6 },
+    fx: { ...DEFAULT_FX },
+    arrow: shape,
   }
 }
 

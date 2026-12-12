@@ -5,6 +5,8 @@ import { drawGraphic } from '../lib/graphics'
 import { drawPoster } from '../lib/posters'
 import { drawSvgGraphic } from '../lib/svg'
 import { addGrain, addVignette, addWash } from '../lib/render'
+import { DEFAULT_MODEL, drawModelLayer } from '../lib/model3d'
+import { isLite } from '../lib/lite'
 import { clamp, makeCanvas } from '../lib/utils'
 import type { Asset, Clip, Project } from './model'
 import { activeClipsAt, previousClip, transitionProgress } from './model'
@@ -428,6 +430,52 @@ function paintShape(ctx: CanvasRenderingContext2D, clip: Clip, W: number, H: num
   ctx.restore()
 }
 
+/* ---------------------------------------------------------------- arrow */
+
+function paintArrow(ctx: CanvasRenderingContext2D, clip: Clip, W: number, H: number) {
+  const a = clip.arrow
+  if (!a) return
+  const rotation = (a.rotation * Math.PI) / 180
+  const cos = Math.cos(rotation)
+  const sin = Math.sin(rotation)
+  const startX = a.x1 * W
+  const startY = a.y1 * H
+  // The end point swings around the start point with the rotation value.
+  const dxRaw = a.x2 * W - startX
+  const dyRaw = a.y2 * H - startY
+  const endX = startX + dxRaw * cos - dyRaw * sin
+  const endY = startY + dxRaw * sin + dyRaw * cos
+  const length = Math.hypot(endX - startX, endY - startY)
+  if (length < 2) return
+
+  const thickness = Math.max(1, (a.thickness / 100) * H)
+  const head = Math.max(thickness * 1.6, (a.headSize / 100) * H)
+  const ux = (endX - startX) / length
+  const uy = (endY - startY) / length
+  const shaft = Math.max(0, length - head * 0.82)
+  const half = head * 0.42
+
+  ctx.save()
+  ctx.globalAlpha *= (a.opacity / 100) * (clip.opacity / 100)
+  ctx.strokeStyle = a.color
+  ctx.fillStyle = a.color
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = thickness
+  ctx.beginPath()
+  ctx.moveTo(startX, startY)
+  ctx.lineTo(startX + ux * shaft, startY + uy * shaft)
+  ctx.stroke()
+
+  ctx.beginPath()
+  ctx.moveTo(endX, endY)
+  ctx.lineTo(endX - ux * head - uy * half, endY - uy * head + ux * half)
+  ctx.lineTo(endX - ux * head + uy * half, endY - uy * head - ux * half)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
 /* ----------------------------------------------------------------- media */
 
 function drawMedia(
@@ -491,6 +539,23 @@ function paintClipContent(
     ctx.save()
     drawPoster(ctx, W, H, clip.poster)
     ctx.restore()
+    return
+  }
+  if (clip.kind === 'arrow') {
+    paintArrow(ctx, clip, W, H)
+    return
+  }
+  if (clip.kind === 'model' && clip.assetId) {
+    drawModelLayer(ctx, {
+      assetId: clip.assetId,
+      props: clip.model ?? DEFAULT_MODEL,
+      local: Math.max(0, time - clip.start),
+      duration: clip.duration,
+      W,
+      H,
+      opacity: clip.opacity,
+      lite: isLite(),
+    })
     return
   }
   const asset = clip.assetId ? assets[clip.assetId] : null

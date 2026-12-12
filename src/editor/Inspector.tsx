@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Button, Icon, IconButton, Segmented, Slider, Toggle } from '../ui/kit'
 import {
   ASPECTS,
@@ -21,7 +21,24 @@ import {
 import { GRAPHIC_PRESETS } from '../lib/graphics'
 import { POSTER_STYLES, type PosterSpec } from '../lib/posters'
 import { SVG_ANIMATIONS, SVG_TEMPLATES } from '../lib/svg'
-import type { Clip, TextProps } from './model'
+import {
+  DEFAULT_MODEL,
+  LIGHT_PRESETS,
+  MODEL_BACKGROUNDS,
+  MODEL_EASINGS,
+  modelEntry,
+  modelInfo,
+  modelVersion,
+  primeModel,
+  registerModelSource,
+  setCameraFocus,
+  subscribeModels,
+  type CameraPose,
+  type ModelLight,
+  type ModelProps,
+  type ModelQuality,
+} from '../lib/model3d'
+import type { ArrowProps, Clip, TextProps } from './model'
 import { DEFAULT_TRANSFORM, projectDuration } from './model'
 import {
   commit,
@@ -303,6 +320,9 @@ export default function Inspector() {
   const { project, assets, selectedId, playhead } = state
   const clip = project.clips.find((c) => c.id === selectedId)
   const asset = clip?.assetId ? assets[clip.assetId] : null
+  // Re-render when a model finishes parsing or fails.
+  useSyncExternalStore(subscribeModels, modelVersion, () => 0)
+  const [poseFocus, setPoseFocus] = useState<'start' | 'end'>('start')
   const lookGroups = useMemo(() => {
     const groups = new Map<string, typeof LOOKS>()
     LOOKS.forEach((l) => {
@@ -340,12 +360,36 @@ export default function Inspector() {
       if (c.poster) Object.assign(c.poster, patch)
     }, label)
 
+  const patchModel = (patch: Partial<ModelProps>, label = 'model') =>
+    updateClip(clip.id, (c) => {
+      c.model = { ...DEFAULT_MODEL, ...(c.model ?? DEFAULT_MODEL), ...patch }
+    }, label)
+
+  const patchPose = (pose: Partial<CameraPose>, label = 'camera') =>
+    updateClip(clip.id, (c) => {
+      if (!c.model) return
+      const key = poseFocus === 'end' && c.model.cameraMove ? 'cameraEnd' : 'cameraStart'
+      c.model[key] = { ...c.model[key], ...pose }
+    }, label)
+
+  const patchArrow = (patch: Partial<ArrowProps>, label = 'arrow') =>
+    updateClip(clip.id, (c) => {
+      if (c.arrow) Object.assign(c.arrow, patch)
+    }, label)
+
   const patchFx = (patch: Partial<NonNullable<Clip['fx']>>, label = 'fx') =>
     updateClip(clip.id, (c) => {
       c.fx = { ...DEFAULT_FX, ...(c.fx ?? DEFAULT_FX), ...patch }
     }, label)
 
   const audioTrack = asset?.kind === 'audio'
+  const modelState = modelEntry(clip.assetId)
+  const info = modelInfo(clip.assetId)
+  const pose = clip.model
+    ? poseFocus === 'end'
+      ? clip.model.cameraEnd
+      : clip.model.cameraStart
+    : null
   const compatibleTracks = project.tracks.filter((t) =>
     clip.kind === 'media'
       ? audioTrack
@@ -365,9 +409,13 @@ export default function Inspector() {
           ? 'Motion graphic'
           : clip.kind === 'svg'
             ? 'SVG mark'
-            : clip.kind === 'poster'
-              ? 'Poster still'
-              : asset?.kind === 'audio'
+            : clip.kind === 'model'
+              ? '3D layer'
+              : clip.kind === 'arrow'
+                ? 'Arrow'
+                : clip.kind === 'poster'
+                  ? 'Poster still'
+                  : asset?.kind === 'audio'
                 ? 'Audio'
                 : 'Visual'
   const typeIcon =
@@ -379,11 +427,15 @@ export default function Inspector() {
           ? 'wand'
           : clip.kind === 'svg'
             ? 'image'
-            : clip.kind === 'poster'
-              ? 'image'
-              : audioTrack
-                ? 'music'
-                : 'film'
+            : clip.kind === 'model'
+              ? 'cube'
+              : clip.kind === 'arrow'
+                ? 'arrowLine'
+                : clip.kind === 'poster'
+                  ? 'image'
+                  : audioTrack
+                    ? 'music'
+                    : 'film'
 
   return (
     <aside className="insp">
@@ -415,7 +467,13 @@ export default function Inspector() {
           </span>
           {asset && (
             <span className="insp-asset-meta mono">
-              {asset.kind === 'image' ? `${asset.width}×${asset.height}` : formatShort(asset.duration)}
+              {asset.kind === 'image'
+                ? `${asset.width}×${asset.height}`
+                : asset.kind === 'model'
+                  ? (info?.triangles ?? 0) >= 1000
+                    ? `${Math.round((info?.triangles ?? 0) / 1000)}k tris`
+                    : `${info?.triangles ?? 0} tris`
+                  : formatShort(asset.duration)}
               {asset.kind === 'video' && asset.height ? ` · ${asset.height}p` : ''}
             </span>
           )}
@@ -432,7 +490,7 @@ export default function Inspector() {
               value={clip.duration}
               step={0.1}
               min={0.1}
-              max={asset && asset.kind !== 'image' ? Math.max(0.1, (asset.duration - clip.in) / clip.speed) : 3600}
+              max={asset && asset.kind !== 'image' && asset.kind !== 'model' ? Math.max(0.1, (asset.duration - clip.in) / clip.speed) : 3600}
               onChange={(v) => updateClip(clip.id, { duration: v }, 'duration')}
               suffix="s"
             />
@@ -1134,6 +1192,248 @@ export default function Inspector() {
             <Slider label="Speed" value={clip.svg.speed} min={0.1} max={4} step={0.05} onChange={(v) => patchSvg({ speed: v }, 'svg-speed')} format={(v) => `${v.toFixed(2)}×`} />
             <Slider label="Opacity" value={clip.svg.opacity} min={0} max={100} onChange={(v) => patchSvg({ opacity: v }, 'svg-opacity')} format={(v) => `${v}%`} />
             <Slider label="Rotation" value={clip.svg.rotation} min={-180} max={180} onChange={(v) => patchSvg({ rotation: v }, 'svg-rot')} format={(v) => `${v}°`} />
+          </Section>
+        )}
+
+        {clip.kind === 'model' && clip.model && (
+          <>
+            <Section
+              title="3D model"
+              hint="Rendered on this device and baked into the export."
+              action={
+                <IconButton
+                  icon="rotate"
+                  label="Reset the model and camera"
+                  onClick={() =>
+                    patchModel(
+                      {
+                        positionX: 0,
+                        positionY: 0,
+                        rotationX: 0,
+                        rotationY: 0,
+                        rotationZ: 0,
+                        scale: 100,
+                        cameraStart: { ...DEFAULT_MODEL.cameraStart },
+                        cameraEnd: { ...DEFAULT_MODEL.cameraEnd },
+                      },
+                      'model-reset',
+                    )
+                  }
+                />
+              }
+            >
+              <div className="insp3d-status">
+                <span className={`insp3d-dot ${modelState?.status ?? 'idle'}`} />
+                <b title={asset?.name}>{asset?.name ?? 'Model file'}</b>
+                <em className="mono">
+                  {modelState?.status === 'ready'
+                    ? `${(info?.triangles ?? 0).toLocaleString()} tris`
+                    : modelState?.status === 'error'
+                      ? 'Unreadable'
+                      : modelState?.status === 'loading'
+                        ? 'Reading…'
+                        : 'Not loaded'}
+                </em>
+              </div>
+              {modelState?.status === 'error' && (
+                <>
+                  <p className="insp-note">{modelState.error}</p>
+                  <Button
+                    variant="outline"
+                    block
+                    icon="rotate"
+                    onClick={() => {
+                      if (!asset) return
+                      registerModelSource({ id: asset.id, name: asset.name, file: asset.file })
+                      void primeModel({ id: asset.id, name: asset.name, file: asset.file })
+                    }}
+                  >
+                    Try again
+                  </Button>
+                </>
+              )}
+              <p className="insp-note">
+                Drag on the monitor to orbit, scroll to zoom. Files stay in this browser:
+                GLB, glTF or OBJ.
+              </p>
+            </Section>
+
+            <Section title="Model motion" hint="How the mesh sits and moves in the frame.">
+              <Slider label="Scale" value={clip.model.scale} min={10} max={400} onChange={(v) => patchModel({ scale: v }, 'model-scale')} format={(v) => `${v}%`} />
+              <div className="insp-grid2">
+                <Num label="Pos X" value={clip.model.positionX} min={-100} max={100} onChange={(v) => patchModel({ positionX: v }, 'model-x')} suffix="%" />
+                <Num label="Pos Y" value={clip.model.positionY} min={-100} max={100} onChange={(v) => patchModel({ positionY: v }, 'model-y')} suffix="%" />
+              </div>
+              <div className="insp-grid3">
+                <Num label="Rot X" value={clip.model.rotationX} min={-180} max={180} onChange={(v) => patchModel({ rotationX: v }, 'model-rx')} suffix="°" />
+                <Num label="Rot Y" value={clip.model.rotationY} min={-180} max={180} onChange={(v) => patchModel({ rotationY: v }, 'model-ry')} suffix="°" />
+                <Num label="Rot Z" value={clip.model.rotationZ} min={-180} max={180} onChange={(v) => patchModel({ rotationZ: v }, 'model-rz')} suffix="°" />
+              </div>
+              <div className="insp-toggles">
+                <Toggle label="Turntable" checked={clip.model.turntable} onChange={(v) => patchModel({ turntable: v }, 'turntable')} />
+              </div>
+              {clip.model.turntable && (
+                <Slider label="Turn speed" value={clip.model.turntableSpeed} min={1} max={90} onChange={(v) => patchModel({ turntableSpeed: v }, 'turntable-speed')} format={(v) => `${v}°/s`} />
+              )}
+            </Section>
+
+            {(info?.animations.length ?? 0) > 0 && (
+              <Section title="Animation in file" hint="Pick a clip that is built into the model.">
+                <label className="insp-field">
+                  <span>Clip</span>
+                  <select
+                    className="insp-select"
+                    value={clip.model.animation}
+                    onChange={(e) => patchModel({ animation: parseInt(e.target.value, 10) }, 'model-anim')}
+                  >
+                    <option value={-1}>None — keep it still</option>
+                    {(info?.animations ?? []).map((animation, index) => (
+                      <option key={index} value={index}>
+                        {animation.name} · {animation.duration.toFixed(1)}s
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {clip.model.animation >= 0 && (
+                  <>
+                    <Slider label="Playback speed" value={clip.model.animationSpeed} min={0.1} max={4} step={0.05} onChange={(v) => patchModel({ animationSpeed: v }, 'model-anim-speed')} format={(v) => `${v.toFixed(2)}×`} />
+                    <Slider label="Start offset" value={clip.model.animationOffset} min={0} max={Math.max(1, Math.round(info?.animations[clip.model.animation]?.duration ?? 1))} step={0.05} onChange={(v) => patchModel({ animationOffset: v }, 'model-anim-offset')} format={(v) => `${v.toFixed(2)}s`} />
+                  </>
+                )}
+              </Section>
+            )}
+
+            <Section title="Camera" hint="Start pose, end pose and the curve between them.">
+              <div className="insp-toggles">
+                <Toggle label="Camera move" checked={clip.model.cameraMove} onChange={(v) => patchModel({ cameraMove: v }, 'camera-move')} />
+              </div>
+              <div className="insp-seg-label">Editing pose</div>
+              <Segmented
+                full
+                value={poseFocus}
+                onChange={(v) => {
+                  setPoseFocus(v)
+                  setCameraFocus(v)
+                }}
+                options={[
+                  { value: 'start', label: 'Start' },
+                  { value: 'end', label: 'End' },
+                ]}
+              />
+              {pose && (
+                <>
+                  <Slider label="Orbit" value={pose.azimuth} min={-180} max={180} onChange={(v) => patchPose({ azimuth: v }, 'camera-az')} format={(v) => `${Math.round(v)}°`} />
+                  <Slider label="Height" value={pose.elevation} min={-85} max={85} onChange={(v) => patchPose({ elevation: v }, 'camera-el')} format={(v) => `${Math.round(v)}°`} />
+                  <Slider label="Zoom" value={pose.distance} min={0.3} max={3} step={0.01} onChange={(v) => patchPose({ distance: v }, 'camera-dist')} format={(v) => `${Math.round(100 / v)}%`} />
+                  {poseFocus === 'end' && clip.model.cameraMove && (
+                    <label className="insp-field">
+                      <span>Easing</span>
+                      <select
+                        className="insp-select"
+                        value={clip.model.easing}
+                        onChange={(e) => patchModel({ easing: e.target.value as ModelProps['easing'] }, 'camera-ease')}
+                      >
+                        {MODEL_EASINGS.map((curve) => (
+                          <option key={curve.id} value={curve.id}>{curve.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </>
+              )}
+              <p className="insp-note">
+                {clip.model.cameraMove
+                  ? 'The camera slides from the start pose to the end pose across this layer.'
+                  : 'Turn on Camera move to animate from the start pose to a second pose.'}
+              </p>
+            </Section>
+
+            <Section title="Light" hint="Three looks, one strength slider.">
+              <label className="insp-field">
+                <span>Preset</span>
+                <select
+                  className="insp-select"
+                  value={clip.model.light}
+                  onChange={(e) => patchModel({ light: e.target.value as ModelLight }, 'light')}
+                >
+                  {LIGHT_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>{preset.name} · {preset.hint}</option>
+                  ))}
+                </select>
+              </label>
+              <Slider label="Strength" value={clip.model.lightStrength} min={0} max={200} onChange={(v) => patchModel({ lightStrength: v }, 'light-strength')} format={(v) => `${v}%`} />
+            </Section>
+
+            <Section title="Background" hint="Transparent composites over the video below.">
+              <div className="insp3d-bgs">
+                {MODEL_BACKGROUNDS.map((bg) => (
+                  <button
+                    key={bg.id}
+                    className={`insp3d-bg ${clip.model?.background === bg.id ? 'on' : ''}`}
+                    onClick={() => patchModel({ background: bg.id }, 'model-bg')}
+                    title={bg.name}
+                  >
+                    <span
+                      className={bg.to ? 'gradient' : ''}
+                      style={{ background: bg.to ? `linear-gradient(${bg.from}, ${bg.to})` : bg.from || undefined }}
+                    />
+                    <b>{bg.name}</b>
+                  </button>
+                ))}
+              </div>
+              {clip.model.background === 'custom' && (
+                <div className="insp-color-row">
+                  <span>Colour</span>
+                  <div>
+                    <input type="color" className="insp-color" value={clip.model.bgColor} onChange={(e) => patchModel({ bgColor: e.target.value }, 'model-bg-color')} />
+                    <code className="mono">{clip.model.bgColor}</code>
+                  </div>
+                </div>
+              )}
+            </Section>
+
+            <Section title="Quality" hint="Lower settings use less GPU. Resolution drops first.">
+              <Segmented
+                full
+                value={clip.model.quality}
+                onChange={(v) => patchModel({ quality: v as ModelQuality }, 'model-quality')}
+                options={[
+                  { value: 'low', label: 'Low' },
+                  { value: 'medium', label: 'Medium' },
+                  { value: 'high', label: 'High' },
+                ]}
+              />
+              <p className="insp-note">
+                Low draws the layer at half resolution. The renderer also stops when this layer is
+                outside the playhead or the monitor is off screen.
+              </p>
+            </Section>
+          </>
+        )}
+
+        {clip.kind === 'arrow' && clip.arrow && (
+          <Section title="Arrow" hint="A line and a head, drawn over the layers below.">
+            <div className="insp-grid2">
+              <Num label="Start X" value={clip.arrow.x1 * 100} min={0} max={100} onChange={(v) => patchArrow({ x1: v / 100 }, 'arrow-x1')} suffix="%" />
+              <Num label="Start Y" value={clip.arrow.y1 * 100} min={0} max={100} onChange={(v) => patchArrow({ y1: v / 100 }, 'arrow-y1')} suffix="%" />
+              <Num label="End X" value={clip.arrow.x2 * 100} min={0} max={100} onChange={(v) => patchArrow({ x2: v / 100 }, 'arrow-x2')} suffix="%" />
+              <Num label="End Y" value={clip.arrow.y2 * 100} min={0} max={100} onChange={(v) => patchArrow({ y2: v / 100 }, 'arrow-y2')} suffix="%" />
+            </div>
+            <div className="insp-color-row">
+              <span>Colour</span>
+              <div>
+                <input type="color" className="insp-color" value={clip.arrow.color} onChange={(e) => patchArrow({ color: e.target.value }, 'arrow-color')} />
+                <code className="mono">{clip.arrow.color}</code>
+              </div>
+            </div>
+            <Slider label="Thickness" value={clip.arrow.thickness} min={0.05} max={3} step={0.05} onChange={(v) => patchArrow({ thickness: v }, 'arrow-thickness')} format={(v) => `${v.toFixed(2)}%`} />
+            <Slider label="Head size" value={clip.arrow.headSize} min={0.5} max={8} step={0.1} onChange={(v) => patchArrow({ headSize: v }, 'arrow-head')} format={(v) => `${v.toFixed(1)}%`} />
+            <Slider label="Rotation" value={clip.arrow.rotation} min={-180} max={180} onChange={(v) => patchArrow({ rotation: v }, 'arrow-rotation')} format={(v) => `${v}°`} />
+            <Slider label="Opacity" value={clip.arrow.opacity} min={0} max={100} onChange={(v) => patchArrow({ opacity: v }, 'arrow-opacity')} format={(v) => `${v}%`} />
+            <p className="insp-note">
+              Start and end are frame positions in percent. Rotation swings the arrow around its
+              start point.
+            </p>
           </Section>
         )}
 

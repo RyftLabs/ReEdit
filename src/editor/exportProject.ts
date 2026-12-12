@@ -4,6 +4,7 @@ import { activeClipsAt } from './model'
 import { renderFrame } from './render'
 import { preloadSvgs } from '../lib/svg'
 import { ensureProjectFonts } from '../lib/fonts'
+import { lockModelLayerVisible, preloadProjectModels, unlockModelLayerVisible } from '../lib/model3d'
 import { mediaPool, setExporting } from './store'
 import { autoBitrate, recordCanvasSequence } from '../lib/videoCapture'
 import { decodeAudioBlob, mixOffline } from '../lib/audio'
@@ -145,6 +146,8 @@ export async function exportProjectVideo({
     throw new Error('MP4 export needs a browser with WebCodecs H.264 support. Choose WebM instead.')
   }
   const webCodecsMp4 = wantsMp4
+  // The monitor may be scrolled out of view; the 3D layer must still draw.
+  lockModelLayerVisible()
   setExporting(true)
 
   const videoEls = new Map<string, HTMLVideoElement>()
@@ -154,7 +157,11 @@ export async function exportProjectVideo({
   const clones: (HTMLAudioElement | HTMLVideoElement)[] = []
 
   try {
-    await Promise.all([preloadSvgs(project), ensureProjectFonts(project)])
+    await Promise.all([
+      preloadSvgs(project),
+      ensureProjectFonts(project),
+      preloadProjectModels(project.clips, assets),
+    ])
     // Load every picture the timeline uses.
     for (const clip of project.clips) {
       if (clip.kind !== 'media' || !clip.assetId) continue
@@ -370,6 +377,7 @@ export async function exportProjectVideo({
       el.playbackRate = 1
     }
     await audioCtx?.close().catch(() => undefined)
+    unlockModelLayerVisible()
     setExporting(false)
   }
 }
@@ -401,11 +409,16 @@ export async function exportProjectGif({
   const canvas = makeCanvas(outW, outH)
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas 2D is unavailable in this browser.')
+  lockModelLayerVisible()
   setExporting(true)
 
   const videoEls = new Map<string, HTMLVideoElement>()
   try {
-    await Promise.all([preloadSvgs(project), ensureProjectFonts(project)])
+    await Promise.all([
+      preloadSvgs(project),
+      ensureProjectFonts(project),
+      preloadProjectModels(project.clips, assets),
+    ])
     for (const clip of project.clips) {
       if (clip.kind !== 'media' || !clip.assetId) continue
       const asset = assets[clip.assetId]
@@ -463,6 +476,7 @@ export async function exportProjectGif({
     return blob
   } finally {
     for (const el of videoEls.values()) el.pause()
+    unlockModelLayerVisible()
     setExporting(false)
   }
 }
@@ -477,9 +491,14 @@ export async function exportStillFrame(
   const canvas = makeCanvas(w, h)
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas 2D is unavailable.')
+  lockModelLayerVisible()
   setExporting(true)
   try {
-    await Promise.all([preloadSvgs(project), ensureProjectFonts(project)])
+    await Promise.all([
+      preloadSvgs(project),
+      ensureProjectFonts(project),
+      preloadProjectModels(project.clips, assets),
+    ])
     const entries = activeClipsAt(project, time)
     for (const entry of entries) {
       if (!entry.clip.assetId) continue
@@ -503,6 +522,7 @@ export async function exportStillFrame(
     renderFrame(ctx, project, time, assets, getMediaSource(assets), w, h)
     return await canvasToBlob(canvas, 'image/png')
   } finally {
+    unlockModelLayerVisible()
     setExporting(false)
   }
 }

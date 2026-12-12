@@ -4,10 +4,13 @@ import { aspectRatio } from '../lib/looks'
 import { ensureProjectFonts } from '../lib/fonts'
 import { useLite } from '../lib/lite'
 import { clamp, formatShort, timecode } from '../lib/utils'
+import { focusKey, primeModel, registerModelSource, setModelLayerVisible } from '../lib/model3d'
 import type { Asset, Clip } from './model'
 import { activeClipsAt, audioClipsAt, projectDuration } from './model'
 import { renderFrame } from './render'
 import {
+  beginGesture,
+  endGesture,
   getState,
   importFiles,
   isExporting,
@@ -15,10 +18,12 @@ import {
   mediaPool,
   seek,
   setUI,
+  updateClipSilent,
   useEditorState,
 } from './store'
 
 let liveTime = 0
+let wheelTimer = 0
 
 function syncMedia(project: ReturnType<typeof getState>['project'], assets: Record<string, Asset>, time: number, playing: boolean) {
   const entries = activeClipsAt(project, time)
@@ -107,6 +112,68 @@ export default function Preview() {
   const lite = useLite()
   const ratio = aspectRatio(state.project.aspect)
   const total = projectDuration(state.project)
+  const [orbiting, setOrbiting] = useState(false)
+
+  // The 3D layer under the playhead can be orbited right on the monitor.
+  const liveModel = state.project.clips.find(
+    (c) =>
+      c.id === state.selectedId &&
+      c.kind === 'model' &&
+      state.playhead >= c.start - 0.001 &&
+      state.playhead < c.start + c.duration,
+  )
+  const orbitClip = liveModel ?? null
+
+  /* Load every 3D file this project uses, once per asset. */
+  useEffect(() => {
+    for (const asset of Object.values(state.assets)) {
+      if (asset.kind !== 'model') continue
+      registerModelSource({ id: asset.id, name: asset.name, file: asset.file })
+      void primeModel({ id: asset.id, name: asset.name, file: asset.file })
+    }
+  }, [state.assets])
+
+  /* Stop 3D drawing when the monitor is scrolled out of sight. */
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(
+      (entries) => setModelLayerVisible(entries.some((entry) => entry.isIntersecting)),
+      { threshold: 0.01 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  /* Wheel zoom needs a non-passive listener to stop the page from scrolling. */
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el) return
+    const onWheel = (event: WheelEvent) => {
+      const st = getState()
+      const clip = st.project.clips.find(
+        (c) =>
+          c.id === st.selectedId &&
+          c.kind === 'model' &&
+          st.playhead >= c.start - 0.001 &&
+          st.playhead < c.start + c.duration,
+      )
+      if (!clip || !clip.model) return
+      event.preventDefault()
+      beginGesture()
+      updateClipSilent(clip.id, (c) => {
+        if (!c.model) return
+        const key = focusKey(c.model)
+        const next = clamp(c.model[key].distance * (1 + event.deltaY * 0.0015), 0.2, 4)
+        c.model[key] = { ...c.model[key], distance: next }
+        if (!c.model.cameraMove) c.model.cameraEnd = { ...c.model.cameraStart }
+      })
+      window.clearTimeout(wheelTimer)
+      wheelTimer = window.setTimeout(() => endGesture(), 260)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
 
   /* fit the frame inside the stage */
   useEffect(() => {
@@ -244,8 +311,56 @@ export default function Preview() {
           void addFiles(Array.from(e.dataTransfer.files))
         }}
       >
-        <div className="ed-frame" style={{ width: frameSize.w || undefined, height: frameSize.h || undefined }}>
+        <div
+          className={`ed-frame ${orbitClip ? 'is-orbit' : ''} ${orbiting ? 'is-orbiting' : ''}`}
+          style={{ width: frameSize.w || undefined, height: frameSize.h || undefined }}
+          onPointerDown={(e) => {
+            if (!orbitClip || e.button !== 0) return
+            const target = e.target as HTMLElement
+            if (target.closest('button, input, .ed-frame-chrome')) return
+            e.preventDefault()
+            const el = e.currentTarget
+            el.setPointerCapture(e.pointerId)
+            setOrbiting(true)
+            beginGesture()
+            let lastX = e.clientX
+            let lastY = e.clientY
+            const move = (ev: PointerEvent) => {
+              const dx = ev.clientX - lastX
+              const dy = ev.clientY - lastY
+              lastX = ev.clientX
+              lastY = ev.clientY
+              updateClipSilent(orbitClip.id, (c) => {
+                if (!c.model) return
+                const key = focusKey(c.model)
+                const pose = c.model[key]
+                const next = {
+                  azimuth: pose.azimuth - dx * 0.4,
+                  elevation: clamp(pose.elevation + dy * 0.3, -85, 85),
+                  distance: pose.distance,
+                }
+                c.model[key] = next
+                if (!c.model.cameraMove) c.model.cameraEnd = { ...next }
+              })
+            }
+            const up = () => {
+              setOrbiting(false)
+              endGesture()
+              el.removeEventListener('pointermove', move)
+              el.removeEventListener('pointerup', up)
+              el.removeEventListener('pointercancel', up)
+            }
+            el.addEventListener('pointermove', move)
+            el.addEventListener('pointerup', up)
+            el.addEventListener('pointercancel', up)
+          }}
+        >
           <canvas ref={canvasRef} className="ed-canvas" aria-label="Program monitor" />
+          {orbitClip && (
+            <div className="ed-3d-hint" aria-hidden="true">
+              <Icon name="cube" size={12} /> Drag to orbit · scroll to zoom
+            </div>
+          )}
           {safe && (
             <div className="ed-safe" aria-hidden="true">
               <span className="ed-safe-title">Title safe</span>
@@ -257,7 +372,7 @@ export default function Preview() {
                 <Icon name="film" size={26} />
               </span>
               <h2>Bring in your footage</h2>
-              <p>Drop videos, photos or audio here. Everything stays in this tab.</p>
+              <p>Drop videos, photos, audio or 3D models here. Everything stays in this tab.</p>
               <button className="btn btn-primary" onClick={() => fileRef.current?.click()}>
                 <Icon name="upload" size={16} /> Import media
               </button>
@@ -285,7 +400,7 @@ export default function Preview() {
         <input
           ref={fileRef}
           type="file"
-          accept="video/*,image/*,audio/*"
+          accept="video/*,image/*,audio/*,.glb,.gltf,.obj,model/gltf-binary,model/gltf+json"
           multiple
           hidden
           onChange={(e) => {

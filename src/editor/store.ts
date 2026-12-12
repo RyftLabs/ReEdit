@@ -9,14 +9,18 @@ import {
   clipEnd,
   clipsOnTrack,
   createProject,
+  makeArrowClip,
   makeGraphicClip,
   makeMediaClip,
+  makeModelClip,
   makeShapeClip,
   makeSvgClip,
   makeTextClip,
   nextFreeStart,
+  type ArrowProps,
   type ShapeProps,
 } from './model'
+import { forgetModelSource, isModelFilename, primeModel, registerModelSource } from '../lib/model3d'
 import type { GraphicProps } from '../lib/graphics'
 import type { SvgProps } from '../lib/svg'
 import { clearSession, forgetAsset, loadSession, saveAsset, saveProject } from './session'
@@ -408,10 +412,14 @@ async function makeThumbs(url: string, duration: number, count = 6): Promise<str
 
 export async function importFiles(files: File[], options?: { at?: number; trackId?: string }): Promise<number> {
   const media = files.filter(
-    (f) => f.type.startsWith('video/') || f.type.startsWith('image/') || f.type.startsWith('audio/'),
+    (f) =>
+      f.type.startsWith('video/') ||
+      f.type.startsWith('image/') ||
+      f.type.startsWith('audio/') ||
+      isModelFilename(f.name),
   )
   if (!media.length) {
-    if (files.length) toast('Drop video, image or audio files to import.', { error: true })
+    if (files.length) toast('Drop video, image, audio or 3D files to import.', { error: true })
     return 0
   }
   setState({ importing: true })
@@ -420,16 +428,25 @@ export async function importFiles(files: File[], options?: { at?: number; trackI
   for (const file of media) {
     try {
       const url = URL.createObjectURL(file)
-      const kind: Asset['kind'] = file.type.startsWith('video/')
-        ? 'video'
-        : file.type.startsWith('audio/')
-          ? 'audio'
-          : 'image'
+      const assetId = uid()
+      const modelFile = isModelFilename(file.name)
+      const kind: Asset['kind'] = modelFile
+        ? 'model'
+        : file.type.startsWith('video/')
+          ? 'video'
+          : file.type.startsWith('audio/')
+            ? 'audio'
+            : 'image'
       let width = 0
       let height = 0
       let duration = 5
       let thumbs: string[] = []
-      if (kind === 'video') {
+      if (kind === 'model') {
+        // Parse the mesh now so a bad file fails at import, not at playback.
+        const parsed = await primeModel({ id: assetId, name: file.name, file })
+        if (!parsed) throw new Error('That 3D file could not be read.')
+        duration = 6
+      } else if (kind === 'video') {
         const meta = await probeVideo(url)
         width = meta.width
         height = meta.height
@@ -456,7 +473,7 @@ export async function importFiles(files: File[], options?: { at?: number; trackI
         if (!duration || duration <= 0.02) throw new Error('That audio file has no readable duration.')
       }
       const asset: Asset = {
-        id: uid(),
+        id: assetId,
         name: file.name,
         kind,
         url,
@@ -467,6 +484,10 @@ export async function importFiles(files: File[], options?: { at?: number; trackI
         thumbs,
       }
       state = { ...state, assets: { ...state.assets, [asset.id]: asset } }
+      if (kind === 'model') {
+        registerModelSource({ id: asset.id, name: asset.name, file: asset.file })
+        void primeModel({ id: asset.id, name: asset.name, file: asset.file })
+      }
       const project = state.project
       const targetTrack =
         kind === 'audio'
@@ -476,7 +497,10 @@ export async function importFiles(files: File[], options?: { at?: number; trackI
             : 'video'
       const clipDuration = kind === 'image' ? 5 : Math.min(asset.duration || 5, 600)
       const start = nextFreeStart(project, targetTrack, options?.at ?? state.playhead, clipDuration)
-      const clip = makeMediaClip(asset, targetTrack, start, { duration: clipDuration })
+      const clip =
+        kind === 'model'
+          ? makeModelClip(asset, start, targetTrack, Math.max(6, clipDuration))
+          : makeMediaClip(asset, targetTrack, start, { duration: clipDuration })
       commit((p) => {
         p.clips.push(clip)
       }, 'import')
@@ -502,6 +526,7 @@ export function removeAsset(assetId: string) {
   const used = state.project.clips.some((c) => c.assetId === assetId)
   if (used) return
   URL.revokeObjectURL(asset.url)
+  forgetModelSource(assetId)
   const assets = { ...state.assets }
   delete assets[assetId]
   savedAssetIds.delete(assetId)
@@ -595,6 +620,16 @@ export function addTextClip(text: Partial<TextProps>, duration = 4) {
     p.clips.push(clip)
   }, 'text')
   setState({ selectedId: clip.id, selectedTrackId: 'text' })
+}
+
+export function addArrowClip(arrow: Partial<ArrowProps> = {}, duration = 4): string {
+  const start = nextFreeStart(state.project, 'overlay', state.playhead, duration)
+  const clip = makeArrowClip(start, arrow, duration)
+  commit((p) => {
+    p.clips.push(clip)
+  }, 'arrow')
+  setState({ selectedId: clip.id, selectedTrackId: 'overlay' })
+  return clip.id
 }
 
 export function addShapeClip(shape: Partial<ShapeProps>, duration = 4) {
@@ -849,6 +884,16 @@ export function splitAt(time: number, clipId?: string) {
 export function appendAsset(assetId: string, trackId: string, time?: number) {
   const asset = state.assets[assetId]
   if (!asset) return
+  if (asset.kind === 'model') {
+    const lane = state.project.tracks.find((t) => t.id === trackId && t.kind === 'video')?.id ?? 'video'
+    const start = nextFreeStart(state.project, lane, time ?? state.playhead, 6)
+    const clip = makeModelClip(asset, start, lane, 6)
+    commit((p) => {
+      p.clips.push(clip)
+    }, 'model')
+    setState({ selectedId: clip.id, selectedTrackId: lane })
+    return
+  }
   const clipDuration = asset.kind === 'image' ? 5 : Math.min(asset.duration || 5, 600)
   const start = nextFreeStart(state.project, trackId, time ?? state.playhead, clipDuration)
   const clip = makeMediaClip(asset, trackId, start, { duration: clipDuration })

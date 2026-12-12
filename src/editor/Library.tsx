@@ -6,6 +6,7 @@ import { formatBytes, formatShort } from '../lib/utils'
 import { TOOLS, TOOL_CATEGORIES } from '../tools/catalog'
 import { TEXT_PRESETS } from './textPresets'
 import {
+  addArrowClip,
   addShapeClip,
   addTextClip,
   appendAsset,
@@ -158,8 +159,8 @@ export default function Library() {
                     <Icon name="upload" size={20} />
                   </span>
                   <b>No media yet</b>
-                  <p>Videos, photos and audio. Drop them anywhere on the stage or timeline.</p>
-                  <em>MP4 · WebM · MOV · PNG · JPG · WebP · MP3 · WAV</em>
+                  <p>Videos, photos, audio or a 3D model. Drop them anywhere on the stage or timeline.</p>
+                  <em>MP4 · WebM · PNG · JPG · MP3 · WAV · GLB · GLTF · OBJ</em>
                 </div>
               ) : (
                 <div className="lib-assets">
@@ -173,9 +174,22 @@ export default function Library() {
                           onClick={() => appendAsset(asset.id, asset.kind === 'audio' ? 'audio' : targetTrack, state.playhead)}
                           title="Add at the playhead"
                         >
-                          {thumb ? <img src={thumb} alt="" /> : <Icon name={asset.kind === 'audio' ? 'wave' : 'film'} size={18} />}
+                          {thumb ? (
+                            <img src={thumb} alt="" />
+                          ) : (
+                            <Icon
+                              name={
+                                asset.kind === 'audio' ? 'wave' : asset.kind === 'model' ? 'cube' : 'film'
+                              }
+                              size={18}
+                            />
+                          )}
                           <span className="asset-dur mono">
-                            {asset.kind === 'image' ? 'STILL' : formatShort(asset.duration)}
+                            {asset.kind === 'image'
+                              ? 'STILL'
+                              : asset.kind === 'model'
+                                ? '3D'
+                                : formatShort(asset.duration)}
                           </span>
                           <span className="asset-add">
                             <Icon name="plus" size={13} />
@@ -359,7 +373,19 @@ export default function Library() {
                     <b>{kind}</b>
                   </button>
                 ))}
+                <button
+                  className="shape-card"
+                  onClick={() => addArrowClip({ color: shapeColor })}
+                >
+                  <span className="shape-preview shape-arrow" style={{ color: shapeColor }}>
+                    <Icon name="arrowLine" size={18} />
+                  </span>
+                  <b>arrow</b>
+                </button>
               </div>
+              <button className="lib-wide-btn" onClick={() => addArrowClip({ color: shapeColor })}>
+                <Icon name="arrowLine" size={13} /> Point at something
+              </button>
               <div className="lib-panel">
                 <span className="lib-label">Fill colour</span>
                 <div className="shape-colors">
@@ -380,7 +406,8 @@ export default function Library() {
                   />
                 </div>
                 <p className="lib-tip">
-                  <Icon name="info" size={12} /> Shapes can be mixed with clips on any overlay track.
+                  <Icon name="info" size={12} /> Shapes and arrows mix with clips on any overlay track.
+                  A 3D layer goes on a video track: import a GLB or OBJ from the Media tab.
                 </p>
               </div>
             </>
@@ -460,7 +487,7 @@ export default function Library() {
         type="file"
         hidden
         multiple
-        accept="video/*,image/*,audio/*"
+        accept="video/*,image/*,audio/*,.glb,.gltf,.obj,model/gltf-binary,model/gltf+json"
         onChange={(e) => {
           void importMedia(Array.from(e.target.files ?? []))
           e.target.value = ''

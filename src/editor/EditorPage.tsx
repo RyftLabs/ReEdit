@@ -576,7 +576,7 @@ function EditorShell() {
         type="file"
         hidden
         multiple
-        accept="video/*,image/*,audio/*"
+        accept="video/*,image/*,audio/*,.glb,.gltf,.obj,model/gltf-binary,model/gltf+json"
         aria-label="Import media into the project"
         onChange={(event) => {
           const files = Array.from(event.target.files ?? [])

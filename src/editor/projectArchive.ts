@@ -1,5 +1,12 @@
-import type { Asset, AssetKind, Clip, Project, TextProps, TrackKind } from './model'
-import { DEFAULT_SHAPE, DEFAULT_TEXT, DEFAULT_TRANSFORM } from './model'
+import type { ArrowProps, Asset, AssetKind, Clip, Project, TextProps, TrackKind } from './model'
+import { DEFAULT_ARROW, DEFAULT_SHAPE, DEFAULT_TEXT, DEFAULT_TRANSFORM } from './model'
+import {
+  DEFAULT_MODEL,
+  MODEL_BACKGROUNDS,
+  MODEL_EASINGS,
+  type CameraPose,
+  type ModelProps,
+} from '../lib/model3d'
 import { ASPECTS, NEUTRAL_ADJUST, TRANSITIONS, type AspectId, type TransitionKind } from '../lib/looks'
 import { DEFAULT_FX, FX_IDS, TEXT_ANIMATIONS, type ClipFx, type FxId } from '../lib/animations'
 import { DEFAULT_GRAPHIC, GRAPHIC_IDS, type GraphicProps } from '../lib/graphics'
@@ -174,7 +181,9 @@ function asNumber(value: unknown, fallback: number): number {
 }
 
 function asKind(value: unknown): AssetKind | null {
-  return value === 'video' || value === 'image' || value === 'audio' ? value : null
+  return value === 'video' || value === 'image' || value === 'audio' || value === 'model'
+    ? value
+    : null
 }
 
 function asTrackKind(value: unknown): TrackKind | null {
@@ -294,6 +303,70 @@ function normalizeShape(value: Record<string, unknown>): NonNullable<Clip['shape
   }
 }
 
+function normalizePose(value: unknown, fallback: CameraPose): CameraPose {
+  const raw = isRecord(value) ? value : {}
+  return {
+    azimuth: clamp(asNumber(raw.azimuth, fallback.azimuth), -180, 180),
+    elevation: clamp(asNumber(raw.elevation, fallback.elevation), -85, 85),
+    distance: clamp(asNumber(raw.distance, fallback.distance), 0.2, 4),
+  }
+}
+
+function normalizeModel(value: Record<string, unknown>): ModelProps {
+  const pick = <T extends string>(raw: unknown, allowed: readonly T[], fallback: T): T =>
+    allowed.includes(raw as T) ? (raw as T) : fallback
+  const light = pick(value.light, ['studio', 'key', 'flat'] as const, DEFAULT_MODEL.light)
+  const background = pick(
+    value.background,
+    MODEL_BACKGROUNDS.map((bg) => bg.id),
+    DEFAULT_MODEL.background,
+  )
+  const quality = pick(value.quality, ['low', 'medium', 'high'] as const, DEFAULT_MODEL.quality)
+  const easing = pick(
+    value.easing,
+    MODEL_EASINGS.map((curve) => curve.id),
+    DEFAULT_MODEL.easing,
+  )
+  const colour = asString(value.bgColor, DEFAULT_MODEL.bgColor)
+  return {
+    positionX: clamp(asNumber(value.positionX, 0), -400, 400),
+    positionY: clamp(asNumber(value.positionY, 0), -400, 400),
+    rotationX: clamp(asNumber(value.rotationX, 0), -360, 360),
+    rotationY: clamp(asNumber(value.rotationY, 0), -360, 360),
+    rotationZ: clamp(asNumber(value.rotationZ, 0), -360, 360),
+    scale: clamp(asNumber(value.scale, 100), 5, 800),
+    turntable: value.turntable === true,
+    turntableSpeed: clamp(asNumber(value.turntableSpeed, DEFAULT_MODEL.turntableSpeed), 0.5, 180),
+    animation: Math.round(asNumber(value.animation, -1)),
+    animationSpeed: clamp(asNumber(value.animationSpeed, 1), 0.05, 8),
+    animationOffset: Math.max(0, asNumber(value.animationOffset, 0)),
+    cameraMove: value.cameraMove === true,
+    cameraStart: normalizePose(value.cameraStart, DEFAULT_MODEL.cameraStart),
+    cameraEnd: normalizePose(value.cameraEnd, DEFAULT_MODEL.cameraEnd),
+    easing,
+    light,
+    lightStrength: clamp(asNumber(value.lightStrength, 100), 0, 300),
+    background,
+    bgColor: /^#[0-9a-f]{3,8}$/i.test(colour) ? colour : DEFAULT_MODEL.bgColor,
+    quality,
+  }
+}
+
+function normalizeArrow(value: Record<string, unknown>): ArrowProps {
+  const colour = asString(value.color, DEFAULT_ARROW.color)
+  return {
+    x1: clamp(asNumber(value.x1, DEFAULT_ARROW.x1), 0, 1),
+    y1: clamp(asNumber(value.y1, DEFAULT_ARROW.y1), 0, 1),
+    x2: clamp(asNumber(value.x2, DEFAULT_ARROW.x2), 0, 1),
+    y2: clamp(asNumber(value.y2, DEFAULT_ARROW.y2), 0, 1),
+    color: /^#[0-9a-f]{3,8}$/i.test(colour) ? colour : DEFAULT_ARROW.color,
+    thickness: clamp(asNumber(value.thickness, DEFAULT_ARROW.thickness), 0.02, 6),
+    headSize: clamp(asNumber(value.headSize, DEFAULT_ARROW.headSize), 0.2, 20),
+    opacity: clamp(asNumber(value.opacity, DEFAULT_ARROW.opacity), 0, 100),
+    rotation: clamp(asNumber(value.rotation, 0), -180, 180),
+  }
+}
+
 function normalizeFx(value: unknown): ClipFx {
   const raw = isRecord(value) ? value : {}
   const pick = (key: string): FxId => {
@@ -389,7 +462,9 @@ function normalizeClip(
       kind !== 'shape' &&
       kind !== 'graphic' &&
       kind !== 'svg' &&
-      kind !== 'poster')
+      kind !== 'poster' &&
+      kind !== 'model' &&
+      kind !== 'arrow')
   ) {
     throw new ProjectArchiveError('The project archive has an invalid clip.')
   }
@@ -399,8 +474,13 @@ function normalizeClip(
     throw new ProjectArchiveError('The project archive has a clip with invalid timing.')
   }
 
-  const assetId = kind === 'media' ? asString(value.assetId) : undefined
+  const assetId = kind === 'media' || kind === 'model' ? asString(value.assetId) : undefined
   const assetKind = assetId ? assets.get(assetId) : undefined
+  if (kind === 'model') {
+    if (!assetId || assetKind !== 'model' || trackKind !== 'video') {
+      throw new ProjectArchiveError('The project archive has a 3D layer without its model file.')
+    }
+  }
   if (kind === 'media') {
     if (!assetId || !assetKind) {
       throw new ProjectArchiveError('The project archive references media that is not inside it.')
@@ -411,7 +491,12 @@ function normalizeClip(
   } else if (kind === 'text' && trackKind === 'audio') {
     throw new ProjectArchiveError('The project archive has a title on an audio track.')
   } else if (
-    (kind === 'shape' || kind === 'graphic' || kind === 'svg' || kind === 'poster') &&
+    (kind === 'shape' ||
+      kind === 'graphic' ||
+      kind === 'svg' ||
+      kind === 'poster' ||
+      kind === 'model' ||
+      kind === 'arrow') &&
     trackKind !== 'video'
   ) {
     throw new ProjectArchiveError('The project archive has a graphic on an incompatible track.')
@@ -446,7 +531,11 @@ function normalizeClip(
               ? 'SVG mark'
               : kind === 'poster'
                 ? 'Poster still'
-                : 'Clip',
+                : kind === 'model'
+                  ? '3D layer'
+                  : kind === 'arrow'
+                    ? 'Arrow'
+                    : 'Clip',
     ),
     start,
     duration,
@@ -486,6 +575,12 @@ function normalizeClip(
   }
   if (kind === 'poster') {
     clip.poster = normalizePoster(isRecord(value.poster) ? value.poster : {})
+  }
+  if (kind === 'model') {
+    clip.model = normalizeModel(isRecord(value.model) ? value.model : {})
+  }
+  if (kind === 'arrow') {
+    clip.arrow = normalizeArrow(isRecord(value.arrow) ? value.arrow : {})
   }
   return clip
 }

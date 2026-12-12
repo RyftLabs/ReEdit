@@ -90,6 +90,8 @@ export type IconName =
   | 'expand'
   | 'collapse'
   | 'flame'
+  | 'cube'
+  | 'arrowLine'
 
 const P: Record<IconName, React.ReactNode> = {
   skipBack: (
@@ -399,6 +401,18 @@ const P: Record<IconName, React.ReactNode> = {
   expand: <path d="M9 3H3v6M15 3h6v6M21 15v6h-6M3 15v6h6" />,
   collapse: <path d="M3 9h6V3M21 9h-6V3M15 21v-6h6M9 21v-6H3" />,
   flame: <path d="M12 3s5 4.5 5 9a5 5 0 0 1-10 0c0-1.5.6-3 1.5-4.5C9.5 10 12 10 12 8c0-2-1-3.5 0-5z" />,
+  cube: (
+    <>
+      <path d="M12 2.8 20 7v10l-8 4.2L4 17V7z" />
+      <path d="m4 7 8 4.4L20 7M12 11.4V21" />
+    </>
+  ),
+  arrowLine: (
+    <>
+      <path d="M3 21 15 9" />
+      <path d="M9.5 9H15v5.5" />
+    </>
+  ),
 }
 
 export function Icon({

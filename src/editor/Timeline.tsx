@@ -99,7 +99,13 @@ function ClipBlock({
         onDrag(e, clip, mode)
       }}
       onDoubleClick={() => {
-        if (clip.kind === 'text' || clip.kind === 'shape' || clip.kind === 'poster') {
+        if (
+          clip.kind === 'text' ||
+          clip.kind === 'shape' ||
+          clip.kind === 'poster' ||
+          clip.kind === 'model' ||
+          clip.kind === 'arrow'
+        ) {
           selectClip(clip.id)
           document.querySelector('.insp-scroll')?.scrollTo({ top: 0, behavior: 'smooth' })
         }
@@ -133,11 +139,15 @@ function ClipBlock({
                 ? 'type'
                 : clip.kind === 'shape'
                   ? 'star'
-                  : clip.kind === 'poster'
-                    ? 'image'
-                    : isAudio
-                      ? 'music'
-                      : 'film'
+                  : clip.kind === 'model'
+                    ? 'cube'
+                    : clip.kind === 'arrow'
+                      ? 'arrowLine'
+                      : clip.kind === 'poster'
+                        ? 'image'
+                        : isAudio
+                          ? 'music'
+                          : 'film'
             }
             size={11}
           />
@@ -156,6 +166,8 @@ function ClipBlock({
           {clip.speed !== 1 && <span className="cl-speed mono">{clip.speed}×</span>}
           {asset?.kind === 'video' && <span className="cl-kind">VIDEO</span>}
           {asset?.kind === 'image' && <span className="cl-kind">STILL</span>}
+          {clip.kind === 'model' && <span className="cl-kind">3D</span>}
+          {clip.kind === 'arrow' && <span className="cl-kind">ARROW</span>}
           {isAudio && <span className="cl-kind">AUDIO</span>}
         </div>
       )}

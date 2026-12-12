@@ -6,6 +6,7 @@ import { downloadBlob, formatBytes, formatShort, safeName } from '../lib/utils'
 import { outputSize, projectDuration } from './model'
 import { useEditorState } from './store'
 import { exportProjectGif, exportProjectVideo, exportStillFrame } from './exportProject'
+import RecPanel from './companion/RecPanel'
 
 type Mode = 'video' | 'gif'
 
@@ -281,6 +282,16 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
                   inside MP4; choose WebM if a player rejects it.
                 </span>
               </div>
+
+              <RecPanel
+                project={project}
+                assets={assets}
+                width={w}
+                height={h}
+                fps={fps}
+                quality={quality}
+                filename={filename}
+              />
             </>
           ) : (
             <>
