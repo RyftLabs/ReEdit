@@ -17,8 +17,7 @@ export const RECC_ZIP_URL = `${import.meta.env.BASE_URL}companions/recc.zip`
 export const REPO_CLONE_COMMAND = `git clone ${GITHUB_REPO_URL}.git
 cd ReEdit`
 
-export const COMPANIONS_PATH = '/companions'
-export const COMPANIONS_HREF = `#${COMPANIONS_PATH}`
+export const COMPANIONS_HREF = '#/companions'
 
 export const REC_START_COMMAND = 'python3 companion/rec.py'
 export const MCP_START_COMMAND = 'python3 companion/mcp.py'
