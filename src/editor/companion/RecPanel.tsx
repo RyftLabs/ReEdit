@@ -16,6 +16,15 @@ import {
   type RecResult,
 } from './plan'
 import {
+  ReccError as ReccFailure,
+  blobToBase64,
+  probeRecc,
+  renderWithRecc,
+  type ReccInfo,
+  type ReccMedia,
+  type ReccResult,
+} from './recc'
+import {
   RecError,
   checkStatus,
   loadPairing,
@@ -82,7 +91,13 @@ export default function RecPanel({ project, assets, width, height, fps, quality,
   const [progress, setProgress] = useState<RecProgress | null>(null)
   const [error, setError] = useState('')
   const [result, setResult] = useState<RecResult | null>(null)
+  const [recc, setRecc] = useState<ReccInfo | null>(null)
+  const [reccBusy, setReccBusy] = useState(false)
+  const [reccPercent, setReccPercent] = useState(0)
+  const [reccPhase, setReccPhase] = useState('')
+  const [reccResult, setReccResult] = useState<ReccResult | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const reccAbort = useRef<AbortController | null>(null)
 
   const built = useMemo(
     () => buildRecPlan(project, assets, { width, height, fps, quality }),
@@ -104,7 +119,30 @@ export default function RecPanel({ project, assets, width, height, fps, quality,
     void refresh()
   }, [refresh])
 
-  useEffect(() => () => abortRef.current?.abort(), [])
+  // RECC is optional. If it is not installed, nothing appears and nothing fails:
+  // one quiet probe, then one more in case the page loaded before the script.
+  useEffect(() => {
+    let alive = true
+    const look = (retry: boolean) => {
+      void probeRecc().then((info) => {
+        if (!alive) return
+        if (info) setRecc(info)
+        else if (retry) window.setTimeout(() => alive && look(false), 1500)
+      })
+    }
+    look(true)
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  useEffect(
+    () => () => {
+      abortRef.current?.abort()
+      reccAbort.current?.abort()
+    },
+    [],
+  )
 
   const doPair = async () => {
     const target = Number(port) || 0
@@ -184,6 +222,72 @@ export default function RecPanel({ project, assets, width, height, fps, quality,
       setBusy(false)
       abortRef.current = null
       setUpload(null)
+    }
+  }
+
+  const runWithRecc = async () => {
+    // REC has more memory, so when it is paired RECC hands the job to it and
+    // says so. Without REC the offscreen document does the work.
+    if (ready && loadPairing()) {
+      toast('RECC is using REC on this computer.')
+      await run()
+      return
+    }
+    if (built.blocked) {
+      setError(built.blocked)
+      return
+    }
+    setReccBusy(true)
+    setError('')
+    setReccResult(null)
+    setReccPercent(0)
+    setReccPhase('Reading the files')
+    const controller = new AbortController()
+    reccAbort.current = controller
+    try {
+      const media: ReccMedia[] = []
+      for (const request of built.media) {
+        let blob: Blob | null = null
+        if (request.role === 'sprite') {
+          const clip = project.clips.find((c) => c.id === request.clipId)
+          blob = clip ? await renderClipSprite(clip, project, assets, width, height) : null
+        } else {
+          blob = assets[request.sourceId]?.file ?? null
+        }
+        if (!blob) throw new ReccFailure('missing_media', `Could not read ${request.name}.`)
+        media.push({
+          assetId: request.assetId,
+          kind: request.kind,
+          role: request.role,
+          mime: blob.type || 'application/octet-stream',
+          name: request.name,
+          base64: await blobToBase64(blob),
+        })
+      }
+      setReccPhase('Rendering in the background')
+      const done = await renderWithRecc(
+        { plan: built.plan, output: `${filename.trim() || 'reedit-cut'}-${height}p`, media },
+        {
+          signal: controller.signal,
+          onProgress: (progress) => {
+            setReccPercent(progress.percent)
+            if (progress.phase === 'download') setReccPhase('Saving the MP4')
+            else if (progress.phase === 'media') setReccPhase('Reading the files')
+            else setReccPhase('Rendering in the background')
+          },
+        },
+      )
+      setReccResult(done)
+      toast(`RECC saved ${formatBytes(done.bytes)} in ${done.seconds.toFixed(1)}s`)
+    } catch (e) {
+      if (e instanceof ReccFailure) {
+        setError(e.code === 'cancelled' ? 'Render cancelled.' : e.message)
+      } else {
+        setError(e instanceof Error ? e.message : 'RECC could not finish the render.')
+      }
+    } finally {
+      setReccBusy(false)
+      reccAbort.current = null
     }
   }
 
@@ -338,6 +442,47 @@ export default function RecPanel({ project, assets, width, height, fps, quality,
           <Icon name="cpu" size={14} />
           Render on device
         </button>
+      )}
+
+      {recc && (
+        <div className="ed-rec-recc">
+          <p className="ed-rec-help">
+            <b>RECC</b> {recc.version} is in this browser
+            {ready ? ' · it will use REC, because REC has more memory' : ' · it renders in the background'}.
+          </p>
+          {reccBusy ? (
+            <div className="ed-export-progress">
+              <div className="ed-export-progress-head">
+                <span>
+                  <Icon name="cpu" size={13} /> {reccPhase}…
+                </span>
+                <b className="mono">{Math.round(reccPercent)}%</b>
+              </div>
+              <div className="ed-export-bar">
+                <i style={{ width: `${Math.max(2, reccPercent)}%` }} />
+              </div>
+              <button className="ed-export-cancel" onClick={() => reccAbort.current?.abort()}>
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              className="btn btn-ghost ed-rec-recc-go"
+              onClick={() => void runWithRecc()}
+              disabled={busy || built.blocked !== null || checking}
+            >
+              <Icon name="cpu" size={14} />
+              Render with RECC{ready ? ' (via REC)' : ''}
+            </button>
+          )}
+          {reccResult && (
+            <p className="ed-export-done">
+              <Icon name="check" size={13} /> RECC saved {formatBytes(reccResult.bytes)} to your Downloads folder as{' '}
+              <span className="mono">{reccResult.filename}</span>
+              {reccResult.audio ? '' : ' (no sound)'}
+            </p>
+          )}
+        </div>
       )}
 
       {error && <p className="ed-export-error">{error}</p>}

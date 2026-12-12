@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RECC — settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>RECC</h1>
+        <p class="lede">
+          ReEdit Companion for the browser. RECC renders an export in an offscreen document, so a
+          hidden tab keeps going. When REC runs on this machine, RECC hands the job to REC instead.
+        </p>
+      </header>
+
+      <section aria-labelledby="origins-title">
+        <h2 id="origins-title">Where RECC works</h2>
+        <p>These origins always work. RECC does nothing on any other page.</p>
+        <ul class="origins" id="builtin"></ul>
+
+        <h3>Origins you add</h3>
+        <p>
+          A local build on another port, or your own copy of ReEdit. Chrome asks for permission for
+          one origin at a time, and only when you add it.
+        </p>
+        <form id="add-form">
+          <input
+            id="origin-input"
+            type="url"
+            inputmode="url"
+            placeholder="http://localhost:8080"
+            aria-label="Origin to add"
+            required
+          />
+          <button type="submit">Add origin</button>
+        </form>
+        <p class="error" id="error" role="alert" hidden></p>
+        <ul class="origins" id="user"></ul>
+        <p class="muted" id="empty" hidden>No origins added yet.</p>
+      </section>
+
+      <section aria-labelledby="size-title">
+        <h2 id="size-title">Size warning</h2>
+        <p>
+          Without REC, RECC holds the media and the frames in memory. A job stops at
+          <b>64&nbsp;MB of media</b> and <b>4K</b>, and a very long cut can still run the tab out of
+          memory even at that size.
+        </p>
+        <ul class="list">
+          <li>Small cuts (a few short clips, up to 1080p): fine.</li>
+          <li>Long cuts, big files, or many layers: use REC. It streams the media from disk.</li>
+          <li>If RECC refuses a job, the in-tab export is always there.</li>
+        </ul>
+        <p class="muted">RECC never sends your media anywhere. It has no network code.</p>
+      </section>
+
+      <footer>
+        <span id="version"></span>
+        <button id="refresh" type="button">Check RECC again</button>
+      </footer>
+    </main>
+    <script src="lib/protocol.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

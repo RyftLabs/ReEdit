@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "RECC — ReEdit Companion for the browser",
+  "short_name": "RECC",
+  "version": "1.0.0",
+  "description": "Render ReEdit exports in an offscreen document, so a hidden tab keeps going. Uses REC when it runs on this machine.",
+  "minimum_chrome_version": "116",
+  "permissions": ["offscreen", "downloads", "storage", "scripting"],
+  "host_permissions": [
+    "https://edit.freebuff.site/*",
+    "http://localhost:3000/*",
+    "http://127.0.0.1:3000/*",
+    "http://localhost:4173/*",
+    "http://127.0.0.1:4173/*",
+    "http://localhost:5173/*",
+    "http://127.0.0.1:5173/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://edit.freebuff.site/*",
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*",
+        "http://localhost:4173/*",
+        "http://127.0.0.1:4173/*",
+        "http://localhost:5173/*",
+        "http://127.0.0.1:5173/*"
+      ],
+      "js": ["lib/protocol.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_page": "options.html",
+  "action": {
+    "default_title": "RECC — ReEdit Companion"
+  }
+}

@@ -92,6 +92,8 @@ Open **Export → Video → Render on device**, enter the port and the one-use p
 
 A project that holds a 3D layer stays in the tab for now: REC says so plainly instead of dropping the layer, and you can still use the in-tab export.
 
+**No Python? Use RECC.** [recc/](recc/) is the same idea as a Chrome/Edge extension (Manifest V3, load unpacked): a **Render with RECC** button next to Render on device. It renders in an offscreen document, so a background tab does not throttle the export, and it hands the MP4 to `chrome.downloads`. If REC is running on the machine, RECC says **Render with RECC (via REC)** and lets REC do the work. It has the same plan and no format of its own; it cannot draw 3D layers, and without REC it stops at 64 MB of media. Steps and limits: [recc/README.md](recc/README.md).
+
 REC binds to `127.0.0.1`, accepts only the ReEdit origin, and touches only local data: no telemetry, no cloud calls, no uploads. Titles, shapes, graphics, SVG marks and posters arrive as one PNG per clip, so ffmpeg does the compositing rather than per-frame canvas work.
 
 ## AI Director

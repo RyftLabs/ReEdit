@@ -204,6 +204,18 @@ Flags if you need them: `--config-dir PATH` (a second REC) and `--no-start`
   browser.
 - **It is a thin client.** Quitting `mcp.py` does not stop REC or the tab.
 
+## No Python? The browser version (RECC)
+
+[`../recc/`](../recc/) is the same idea as a Chrome/Edge extension: **Render with
+RECC** in the Export dialog, and the export runs in an offscreen document so a
+hidden tab does not slow it down. If REC is running and paired, RECC says
+**Render with RECC (via REC)** and sends the job to REC instead, because REC
+streams the media from disk. Same protocol, same plan, no second format.
+
+RECC cannot draw WebGL (so no 3D layers) and, without REC, keeps the whole job
+in memory and stops at 64 MB of media. Steps, permissions and the full list of
+limits: [`../recc/README.md`](../recc/README.md).
+
 ## Limits (it fails instead of dying)
 
 REC refuses a job, with a plain message, when:

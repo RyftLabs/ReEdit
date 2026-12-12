@@ -3647,3 +3647,29 @@
 .ed-export-done {
   flex-wrap: wrap;
 }
+
+/* RECC — the companion browser extension. Only shown when it is installed. */
+.ed-rec-recc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-2);
+}
+.ed-rec-recc .ed-rec-help b {
+  color: var(--ink);
+}
+.ed-rec-recc-go {
+  align-self: flex-start;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 10.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ed-rec .ed-rec-recc-go:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

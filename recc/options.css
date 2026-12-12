@@ -1,0 +1,155 @@
+:root {
+  color-scheme: dark;
+  --ink: #f4f1ea;
+  --muted: #9a9a9a;
+  --line: #2a2a2a;
+  --bg: #100f12;
+  --accent: #c8ff4d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 40px 24px 64px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  margin: 36px 0 8px;
+  font-size: 17px;
+}
+
+h3 {
+  margin: 22px 0 6px;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+p {
+  margin: 6px 0;
+}
+
+.lede {
+  color: var(--muted);
+}
+
+.origins {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.origins li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+}
+
+.origins li:last-child {
+  border-bottom: 0;
+}
+
+.tag {
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+form {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+input {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #18171b;
+  color: var(--ink);
+  font: inherit;
+}
+
+button {
+  padding: 9px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #1d1c21;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: #3a3a3a;
+}
+
+form button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #14140f;
+  font-weight: 600;
+}
+
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+}
+
+.error {
+  color: #ff8f6b;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.list {
+  margin: 8px 0;
+  padding-left: 20px;
+  color: var(--muted);
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 44px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
