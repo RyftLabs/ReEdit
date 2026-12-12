@@ -14,6 +14,7 @@ import MotionLab from './MotionLab'
 import ProjectFileDialog from './ProjectFileDialog'
 import SettingsDialog from './settings/SettingsDialog'
 import { EditorToolProvider, useToolOverlay } from './EditorTools'
+import { startAgentBridge } from './companion/agentBridge'
 import { PanelCloseContext } from './panelClose'
 import { projectDuration } from './model'
 import {
@@ -474,6 +475,10 @@ function EditorShell() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // Local agents (Freebuff Desktop through companion/mcp.py) reach this tab
+  // through REC. The bridge is idle until REC is running and paired.
+  useEffect(() => startAgentBridge(), [])
 
   useEffect(() => {
     if (exportOpen) {

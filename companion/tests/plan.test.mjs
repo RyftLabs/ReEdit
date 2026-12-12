@@ -176,7 +176,7 @@ const assets = { A1video: videoAsset, A2audio: audioAsset }
 const built = buildRecPlan(project, assets, { width: 640, height: 360, fps: 30, quality: 0.65 })
 
 console.log(`\nplan for ${built.plan.width}x${built.plan.height} ${built.plan.fps}fps\n`)
-check(REC_PROTOCOL === 1, 'protocol constant is 1')
+check(REC_PROTOCOL === 2, 'protocol constant is 2')
 check(built.blocked === null, 'the plan is not blocked', String(built.blocked))
 check(built.plan.duration === 2, 'duration comes from the last clip end', String(built.plan.duration))
 check(built.plan.layers.length === 2, 'two picture layers', String(built.plan.layers.length))

@@ -8,7 +8,7 @@
 import type { Asset, Clip, Project } from '../model'
 
 /** Bumped whenever the message format or the plan changes in a breaking way. */
-export const REC_PROTOCOL = 1
+export const REC_PROTOCOL = 2
 /** First port REC tries. The page probes this range and remembers what it finds. */
 export const REC_PORT_START = 6971
 export const REC_PORT_END = 6985

@@ -351,7 +351,9 @@ export async function renderOnDevice(options: RenderOptions): Promise<RecResult>
   signal?.addEventListener('abort', cancel)
 
   try {
-    channel.send({ type: 'hello', protocol: REC_PROTOCOL, app: 'reedit', appVersion: '1.0.0' })
+    // role "render": this socket only carries a job. The agent bridge is the
+    // session that REC may ask to read or change the project.
+    channel.send({ type: 'hello', protocol: REC_PROTOCOL, app: 'reedit', appVersion: '2.0.0', role: 'render' })
     const greeting = await channel.next(8000)
     if (greeting.type === 'error' || greeting.type === 'hello.rejected') {
       throw new RecError(

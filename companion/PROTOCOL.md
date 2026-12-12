@@ -1,8 +1,9 @@
-# REC protocol 1
+# REC protocol 2
 
 This document describes the messages between ReEdit (the browser tab) and REC
-(the local Python program). Both sides check `protocol: 1`. If the numbers do
-not match, the page refuses to use REC and says so.
+(the local Python program), and between REC and a local agent program
+(`companion/mcp.py`). Both sides check `protocol: 2`. If the numbers do not
+match, the page refuses to use REC and says so.
 
 Transport: HTTP/1.1 and one WebSocket, both on `127.0.0.1` only.
 
@@ -26,10 +27,10 @@ for the status line and the protocol check.
 ```json
 {
   "app": "rec",
-  "version": "1.0.0",
-  "protocol": 1,
+  "version": "2.0.0",
+  "protocol": 2,
   "capabilities": {
-    "protocol": 1,
+    "protocol": 2,
     "video": "ffmpeg",
     "audio": "aac",
     "text": "sprite",
@@ -55,10 +56,10 @@ for the status line and the protocol check.
 { "code": "ABCD-1234", "protocol": 1, "app": "reedit" }
 ```
 
-- `200` → `{ "ok": true, "token": "<64 hex>", "protocol": 1, "version": "1.0.0",
+- `200` → `{ "ok": true, "token": "<64 hex>", "protocol": 2, "version": "2.0.0",
   "capabilities": {...}, "outputDir": "/home/pi/Videos/ReEdit" }`
 - `403` → `{ "ok": false, "error": "bad" | "used" | "expired" | "locked", "message": "..." }`
-- `409` → `{ "ok": false, "error": "protocol_mismatch", "protocol": 1, "version": "1.0.0" }`
+- `409` → `{ "ok": false, "error": "protocol_mismatch", "protocol": 2, "version": "2.0.0" }`
 
 The code works once, and only for ten minutes. Five wrong codes lock pairing for
 a minute. The token is stored by the page in `localStorage` and by REC as a
@@ -80,8 +81,12 @@ allowed.
 Page → REC:
 
 ```json
-{ "type": "hello", "protocol": 1, "app": "reedit", "appVersion": "1.0.0" }
+{ "type": "hello", "protocol": 2, "app": "reedit", "appVersion": "2.0.0", "role": "page" }
 ```
+
+`role` is `"page"` for the tab's agent bridge (it answers agent requests) and
+`"render"` for a socket that only carries a job. A hello without `role` counts as
+`"render"`, so a render client is never asked to change the project.
 
 REC → page:
 
@@ -89,8 +94,8 @@ REC → page:
 {
   "type": "welcome",
   "app": "rec",
-  "protocol": 1,
-  "version": "1.0.0",
+  "protocol": 2,
+  "version": "2.0.0",
   "capabilities": { ... },
   "ffmpeg": { ... },
   "host": { ... },
@@ -100,8 +105,9 @@ REC → page:
 ```
 
 On a protocol mismatch REC sends `{"type":"error","code":"protocol_mismatch",...}`
-then `{"type":"hello.rejected","protocol":1,"version":"1.0.0"}`, then closes with
-code 1002.
+then `{"type":"hello.rejected","protocol":2,"version":"2.0.0"}`, then closes with
+code 1002. A `role: "page"` session is remembered as the open tab; the last one
+to say hello is the one REC asks.
 
 ### Job
 
@@ -204,6 +210,83 @@ length.
 REC sends `SIGTERM` to ffmpeg, waits three seconds, then sends `SIGKILL`, and
 deletes the half-written file. Closing the WebSocket does the same.
 
+## The agent channel (MCP)
+
+An AI agent never talks to the page directly. `companion/mcp.py` speaks MCP on
+stdio and calls REC over HTTP; REC asks the open tab over the same WebSocket.
+
+### `POST /rec/agent`
+
+Header `x-rec-agent: <agentToken>` — a 256-bit value REC writes into its config
+file (mode 600) at startup, so it never leaves the machine and cannot be lost.
+This endpoint ignores `Origin` and never sends CORS headers, so a web page can
+neither forge a call nor read an answer.
+
+```json
+{ "op": "addtext", "args": { "text": "Hello", "start": 0.5 } }
+```
+
+```json
+{ "ok": true, "result": { "changed": "Text layer added.", "layer": { ... }, "undo": "One undo step." } }
+{ "ok": false, "error": "no_tab", "message": "No ReEdit tab is connected to REC. ..." }
+```
+
+Status codes: `401` wrong or missing agent token, `400` bad body, `200` for both
+an answered request and a request REC understood but refused (check `ok`).
+
+Operations, and the page operation each one becomes: `status`, `project`,
+`addtext`, `addarrow`, `add3d`, `setcamera`, `setturntable`, `render`,
+`render.state`, `render.cancel`, `ping`. `add3d` carries `path`, and REC reads
+that file itself (`.glb`, `.gltf`, `.obj`, at most 256 MB). Everything else
+needs an open tab; without one the answer is `no_tab`, never a made-up project.
+
+Errors: `no_tab`, `timeout`, `busy` (a render is already running), `no_render`,
+`file_missing`, `bad_file_type`, `file_empty`, `file_too_big`, `unknown_op`, and
+the page's own `bad_args`, `not_found`, `not_3d`, `blocked`, `not_paired`.
+
+### Page requests, over the WebSocket
+
+REC → tab:
+
+```json
+{ "type": "page.request", "id": "r1a2b3", "op": "project", "args": {} }
+```
+
+Tab → REC:
+
+```json
+{ "type": "page.response", "id": "r1a2b3", "ok": true, "result": { "project": { ... }, "layers": [ ... ] } }
+{ "type": "page.response", "id": "r1a2b3", "ok": false, "error": "bad_args", "message": "text must be some text." }
+```
+
+One file, when `op` is `add3d`. The tab asks for it, REC answers with the bytes:
+
+```
+← { "type": "page.request", "id": "r1a2b3", "op": "add3d", "args": { "name": "robot.glb", "size": 90432 } }
+→ { "type": "page.file.pull", "id": "r1a2b3" }
+← { "type": "page.file.begin", "id": "r1a2b3", "name": "robot.glb", "size": 90432 }
+← <binary frames, 256 KB each>
+← { "type": "page.file.end", "id": "r1a2b3", "bytes": 90432 }
+→ { "type": "page.response", "id": "r1a2b3", "ok": true, "result": { ... } }
+```
+
+Render progress goes the other way, unsolicited, and REC keeps the last state so
+`render_progress` can answer without the tab:
+
+```json
+{ "type": "page.event", "kind": "render.progress", "render": { "id": "agent-x", "state": "running", "percent": 41.7, "frame": 25, "totalFrames": 60, "etaSeconds": 0.9 } }
+{ "type": "page.event", "kind": "render.done", "render": { "id": "agent-x", "state": "done", "path": "/home/pi/Videos/ReEdit/a-720p.mp4", "bytes": 193202, "seconds": 0.9 } }
+{ "type": "page.event", "kind": "render.cancelled", "render": { "id": "agent-x", "state": "cancelled" } }
+```
+`kind` is one of `render.progress`, `render.done`, `render.error`,
+`render.cancelled`.
+
+### Undo
+
+Every operation that changes the project is applied as one commit in the page,
+so one Ctrl+Z takes the agent's whole change back. REC does not keep a copy of
+the project: the tab is the only owner of it.
+
 ## The render plan
 
 ```json
@@ -286,7 +369,7 @@ they become hard cuts, flat colour, and still pictures.
 ## 3D layers
 
 ReEdit has a 3D layer type: `kind: "model"` with glTF, GLB or OBJ media, drawn
-with three.js and WebGL. REC cannot draw WebGL, so protocol 1 says so and stops
+with three.js and WebGL. REC cannot draw WebGL, so protocol 2 says so and stops
 there:
 
 - `capabilities.3d` is `"none"`.
@@ -299,11 +382,11 @@ there:
 A later protocol can add `"3d": "streamed"` and a `frames` layer: the page
 renders the 3D layer with three.js, sends JPEG frames as `frame.begin`, binary,
 `frame.end`, and REC writes them to an image sequence or a pipe that ffmpeg
-muxes with the rest. It is not in protocol 1 because it could not be tested: the
+muxes with the rest. It is not in protocol 2 because it could not be tested: the
 test machine has no WebGL, and the test browser could not reach a local REC.
 Shipping an untested frame path would be worse than saying "not yet".
 
-## Not in protocol 1
+## Not in protocol 2
 
 - Multiple colours of the same file at different sizes: REC decodes each layer
   from its own input, which is slower but uses less memory than one big filter
@@ -314,3 +397,4 @@ Shipping an untested frame path would be worse than saying "not yet".
 | Protocol | Change |
 | --- | --- |
 | 1 | First version: pairing, streamed media, PNG sprites, ffmpeg render, progress, cancel. |
+| 2 | Adds the agent channel: `role` in the hello, `page.request` / `page.response`, streamed `page.file.*`, `page.event` render reports, and the local token door `POST /rec/agent` for `companion/mcp.py`. No plan field changed. |

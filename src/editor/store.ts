@@ -20,7 +20,13 @@ import {
   type ArrowProps,
   type ShapeProps,
 } from './model'
-import { forgetModelSource, isModelFilename, primeModel, registerModelSource } from '../lib/model3d'
+import {
+  forgetModelSource,
+  isModelFilename,
+  primeModel,
+  registerModelSource,
+  type ModelInfo,
+} from '../lib/model3d'
 import type { GraphicProps } from '../lib/graphics'
 import type { SvgProps } from '../lib/svg'
 import { clearSession, forgetAsset, loadSession, saveAsset, saveProject } from './session'
@@ -630,6 +636,73 @@ export function addArrowClip(arrow: Partial<ArrowProps> = {}, duration = 4): str
   }, 'arrow')
   setState({ selectedId: clip.id, selectedTrackId: 'overlay' })
   return clip.id
+}
+
+/* ------------------------------------------------------------------ agents */
+
+// Every agent (MCP) change gets its own label, so `commit` always pushes a new
+// undo step and one tool call is exactly one Ctrl+Z.
+let agentSeq = 0
+const agentLabel = () => `agent-${++agentSeq}`
+
+/** Add a clip an agent built, as one undo step. */
+export function addAgentClip(clip: Clip): void {
+  commit((p) => {
+    p.clips.push(clip)
+  }, agentLabel())
+  setState({ selectedId: clip.id, selectedTrackId: clip.trackId })
+}
+
+/** Change a clip an agent found, as one undo step. Returns false when it is gone. */
+export function updateAgentClip(id: string, patch: (clip: Clip) => void): boolean {
+  if (!state.project.clips.some((c) => c.id === id)) return false
+  commit((project) => {
+    const clip = project.clips.find((c) => c.id === id)
+    if (clip) patch(clip)
+  }, agentLabel())
+  return true
+}
+
+/**
+ * Add a 3D model file an agent pointed at, as one undo step. The file is parsed
+ * before the clip exists, so a bad mesh fails without touching the timeline.
+ */
+export async function addAgentModel(
+  file: File,
+  options: { trackId?: string; start?: number; duration?: number } = {},
+): Promise<{ clip: Clip; assetId: string; parsed: ModelInfo } | null> {
+  if (!isModelFilename(file.name)) return null
+  const assetId = uid()
+  const loaded = await primeModel({ id: assetId, name: file.name, file })
+  if (!loaded) return null
+  const parsed: ModelInfo = loaded.info
+  const url = URL.createObjectURL(file)
+  const asset: Asset = {
+    id: assetId,
+    name: file.name,
+    kind: 'model',
+    url,
+    file,
+    duration: 6,
+    width: 0,
+    height: 0,
+    thumbs: [],
+  }
+  state = { ...state, assets: { ...state.assets, [asset.id]: asset } }
+  registerModelSource({ id: asset.id, name: asset.name, file: asset.file })
+  const project = state.project
+  const trackId =
+    options.trackId && project.tracks.some((t) => t.id === options.trackId && t.kind === 'video')
+      ? options.trackId
+      : 'video'
+  const duration = Math.max(0.2, options.duration ?? 6)
+  const start = nextFreeStart(project, trackId, options.start ?? 0, duration)
+  const clip = makeModelClip(asset, start, trackId, duration)
+  commit((p) => {
+    p.clips.push(clip)
+  }, agentLabel())
+  setState({ selectedId: clip.id, selectedTrackId: trackId })
+  return { clip, assetId, parsed }
 }
 
 export function addShapeClip(shape: Partial<ShapeProps>, duration = 4) {

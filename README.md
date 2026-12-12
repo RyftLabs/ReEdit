@@ -88,6 +88,8 @@ Open **Export → Video → Render on device**, enter the port and the one-use p
 - [companion/README.md](companion/README.md) — install, start, pair, Raspberry Pi 5 steps, limits, what data it touches, uninstall.
 - [companion/PROTOCOL.md](companion/PROTOCOL.md) — every message, with examples.
 
+**For an AI agent.** REC also runs a Model Context Protocol server: `python3 companion/mcp.py`. Connect Freebuff Desktop to it and the agent can read the open project, add text, arrows and 3D layers, set a 3D camera, and start or cancel a render on this machine. It is the same local program: the agent's requests go REC → your open tab, so the project never leaves the browser, and each agent change is one undo step. The tab must be open and paired, and `render` refuses a project with a 3D layer, like the panel does. The Freebuff Desktop config snippet is in [companion/README.md](companion/README.md#use-reedit-from-an-ai-agent-mcp).
+
 A project that holds a 3D layer stays in the tab for now: REC says so plainly instead of dropping the layer, and you can still use the in-tab export.
 
 REC binds to `127.0.0.1`, accepts only the ReEdit origin, and touches only local data: no telemetry, no cloud calls, no uploads. Titles, shapes, graphics, SVG marks and posters arrive as one PNG per clip, so ffmpeg does the compositing rather than per-frame canvas work.

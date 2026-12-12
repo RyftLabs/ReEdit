@@ -71,9 +71,9 @@ const check = (ok, label, detail = '') => {
 
 const info = (overrides = {}) => ({
   app: 'rec',
-  version: '1.0.0',
-  protocol: 1,
-  capabilities: { protocol: 1, '3d': 'none' },
+  version: '2.0.0',
+  protocol: 2,
+  capabilities: { protocol: 2, '3d': 'none' },
   ffmpeg: { found: true, version: '7.0.2', missingEncoders: [] },
   host: { freeRamMB: 2200, platform: 'aarch64', cpuCount: 4 },
   limits: { maxPixels: 8294400, maxFrames: 200000, threads: 2 },
@@ -121,11 +121,11 @@ routes['GET :6971/rec/verify'] = (init) =>
   init.headers['x-rec-token'] === 'good' ? [200, { ok: true }] : [401, { ok: false }]
 routes['POST :6971/rec/pair'] = (init) => {
   const body = JSON.parse(init.body)
-  if (body.protocol !== 1) return [409, { ok: false, error: 'protocol_mismatch', message: 'protocol mismatch' }]
+  if (body.protocol !== 2) return [409, { ok: false, error: 'protocol_mismatch', message: 'protocol mismatch' }]
   if (body.code === 'ABCD-1234') {
     const token = 'good'
     tokens.set(token, true)
-    return [200, { ok: true, token, version: '1.0.0', protocol: 1, outputDir: '/home/pi/Videos/ReEdit' }]
+    return [200, { ok: true, token, version: '2.0.0', protocol: 2, outputDir: '/home/pi/Videos/ReEdit' }]
   }
   return [403, { ok: false, error: 'bad', message: 'That pairing code is not right. Check the REC terminal.' }]
 }
@@ -159,10 +159,10 @@ check(
   String(error?.message),
 )
 
-withRec(info({ protocol: 2, version: '2.0.0' }))
+withRec(info({ protocol: 3, version: '3.0.0' }))
 const mismatch = await checkStatus(null)
 check(mismatch.state === 'mismatch', 'another protocol version stops the page', mismatch.state)
-check(mismatch.info.protocol === 2, 'the page can show the version it found')
+check(mismatch.info.protocol === 3, 'the page can show the version it found')
 
 withRec(info({ ffmpeg: { found: false, version: null, missingEncoders: [] } }))
 const missing = await checkStatus(null)

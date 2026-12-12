@@ -437,13 +437,13 @@ def main() -> int:
               "a foreign origin is refused, with no CORS header", f"{status} {body}")
 
         status, info, _ = http(port, "/rec/info")
-        check(status == 200 and info.get("protocol") == 1, "GET /rec/info answers with protocol 1", str(info)[:200])
+        check(status == 200 and info.get("protocol") == 2, "GET /rec/info answers with protocol 2", str(info)[:200])
         check(info["ffmpeg"]["found"] is True, "REC reports ffmpeg as found", str(info.get("ffmpeg")))
         check(info["capabilities"].get("3d") == "none", "capabilities say 3d is not available")
         check(info["capabilities"].get("arrows") == "sprite", "capabilities say arrows arrive as sprites")
         check(info["limits"]["threads"] == 2, "info reports the encoder thread limit")
 
-        status, body, _ = http(port, "/rec/pair", payload={"code": "AAAA-AAAA", "protocol": 1})
+        status, body, _ = http(port, "/rec/pair", payload={"code": "AAAA-AAAA", "protocol": 2})
         check(status == 403 and body.get("error") in ("bad", "locked"), "a wrong pairing code is refused", str(body))
 
         status, body, _ = http(port, "/rec/pair", payload={"code": code, "protocol": 99})
@@ -454,11 +454,11 @@ def main() -> int:
         check(client.status.startswith("HTTP/1.1 401"), "the WebSocket needs a token", client.status)
         client.close()
 
-        status, body, _ = http(port, "/rec/pair", payload={"code": code, "protocol": 1})
+        status, body, _ = http(port, "/rec/pair", payload={"code": code, "protocol": 2})
         check(status == 200 and body.get("token"), "the right pairing code returns a token", str(body)[:120])
         token = body.get("token", "")
 
-        status, body, _ = http(port, "/rec/pair", payload={"code": code, "protocol": 1})
+        status, body, _ = http(port, "/rec/pair", payload={"code": code, "protocol": 2})
         check(status == 403 and body.get("error") == "used", "the pairing code works only once", str(body))
 
         bad = WSClient("127.0.0.1", port, f"/rec/ws?token={token}")
@@ -470,12 +470,50 @@ def main() -> int:
         check(second.get("type") == "hello.rejected", "the page is told which protocol REC speaks", str(second))
         bad.close()
 
+        print("\nthe agent door")
+        with open(os.path.join(config_dir, "config.json"), "r", encoding="utf-8") as handle:
+            config = json.load(handle)
+        agent_token = config.get("agentToken", "")
+        check(isinstance(agent_token, str) and len(agent_token) >= 32,
+              "REC wrote an agent token into its config file")
+
+        status, body, headers = http(port, "/rec/agent", payload={"op": "status"})
+        check(status == 401 and body.get("error") == "agent_token",
+              "the agent door needs the agent token", f"{status} {body}")
+        check("access-control-allow-origin" not in {key.lower() for key in headers},
+              "the agent door sends no CORS header, so a page cannot read it")
+
+        status, body, _ = http(port, "/rec/agent", payload={"op": "status", "args": {}})
+        check(status == 401, "a request with no token is refused", f"{status} {body}")
+
+        def agent(op: str, args: dict | None = None):
+            url = f"http://127.0.0.1:{port}/rec/agent"
+            data = json.dumps({"op": op, "args": args or {}}).encode()
+            request = urllib.request.Request(url, data=data, method="POST")
+            request.add_header("Content-Type", "application/json")
+            request.add_header("x-rec-agent", agent_token)
+            with urllib.request.urlopen(request, timeout=20) as response:
+                return json.loads(response.read().decode())
+
+        answer = agent("status")
+        check(answer.get("ok") is True and answer["result"]["rec"]["version"],
+              "the agent door answers status", str(answer)[:200])
+        check(answer["result"].get("tab") is None, "status says no tab is open yet", str(answer["result"].get("tab")))
+
+        answer = agent("project")
+        check(answer.get("ok") is False and answer.get("error") == "no_tab",
+              "a tool that needs the tab says so instead of guessing", str(answer))
+
+        answer = agent("add3d", {"path": "/tmp/definitely-not-here.glb"})
+        check(answer.get("ok") is False and answer.get("error") in ("file_missing", "no_tab"),
+              "add3d refuses a path that is not there", str(answer))
+
         print("\nrender")
         client = WSClient("127.0.0.1", port, f"/rec/ws?token={token}")
         check(client.accepted, "the WebSocket handshake succeeds with a valid token", client.status)
-        client.send_json({"type": "hello", "protocol": 1, "app": "reedit", "appVersion": "test"})
+        client.send_json({"type": "hello", "protocol": 2, "app": "reedit", "appVersion": "test", "role": "render"})
         welcome = client.wait_for("welcome")
-        check(welcome.get("protocol") == 1 and welcome.get("version"), "welcome carries version and capabilities",
+        check(welcome.get("protocol") == 2 and welcome.get("version"), "welcome carries version and capabilities",
               str(welcome)[:160])
 
         media = [
@@ -596,7 +634,7 @@ def main() -> int:
         check(error.get("code") in ("bad_plan", "job_too_big"),
               "an oversized plan is refused with a clear message", str(error))
 
-        client.send_json({"type": "hello", "protocol": 1})
+        client.send_json({"type": "hello", "protocol": 2})
         client.send_json({"type": "job.start", "jobId": "job-4", "output": "nothing.mp4"})
         error = client.wait_for("error")
         check(error.get("code") == "no_job", "starting a job with nothing prepared is refused", str(error))

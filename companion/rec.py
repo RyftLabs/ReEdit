@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 import signal
 import sys
 import threading
@@ -182,6 +183,12 @@ def main(argv: list[str] | None = None) -> int:
     threads = args.threads if args.threads is not None else int(config.get("threads") or 2)
     threads = max(1, min(8, threads))
     token_hash = config.get("tokenHash") if isinstance(config.get("tokenHash"), str) else None
+    # The local agent token lets companion/mcp.py reach REC. It is not a page
+    # token: it lives in the config file (mode 600) and never leaves this disk.
+    agent_token = config.get("agentToken")
+    if not isinstance(agent_token, str) or len(agent_token) < 32:
+        agent_token = secrets.token_hex(32)
+        config["agentToken"] = agent_token
 
     print()
     print(f"  {NAME} {rec_server.VERSION}  ·  protocol {rec_server.PROTOCOL}")
@@ -202,11 +209,13 @@ def main(argv: list[str] | None = None) -> int:
         threads=threads,
         ram_fraction=max(0.1, min(0.9, args.ram_fraction)),
         ram_cap_mb=args.max_memory_mb,
+        agent_token=agent_token,
         on_token=lambda digest: config_saver(tokenHash=digest),
         on_event=lambda message: print(f"  · {message}", flush=True),
     )
 
     httpd, port = pick_server(runtime, args.port or config.get("port"), args.verbose)
+    runtime.port = port
     write_lock(config_dir, port)
     config_saver(port=port, outputDir=output_dir, threads=threads, allowOrigins=origins)
 
@@ -231,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         print("  This machine is already paired with ReEdit.")
         print("  If ReEdit lost its token, stop REC and start it again for a new pairing code.")
     print("  Press Enter for a new pairing code.  Ctrl+C or SIGTERM stops REC.")
+    print("  For an AI agent:  python3 companion/mcp.py  (it uses this same config file)")
     print()
 
     stop = threading.Event()

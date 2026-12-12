@@ -24,9 +24,21 @@ from urllib.parse import parse_qs, urlparse
 import compositor
 import ws
 
-PROTOCOL = 1
-VERSION = "1.0.0"
+PROTOCOL = 2
+VERSION = "2.0.0"
 APP = "rec"
+
+# The largest file an agent may hand to the page (a .glb, .gltf or .obj).
+MAX_AGENT_FILE = 256 * 1024 * 1024
+# How long REC waits for the open tab to answer one page request.
+AGENT_TIMEOUT = 25.0
+# How long an agent render may take before the tool stops waiting.
+AGENT_RENDER_TIMEOUT = 1800.0
+
+NO_TAB = (
+    "No ReEdit tab is connected to REC. Open ReEdit in a browser on this machine "
+    "and pair it with REC (Export → Render on device), then try again."
+)
 
 DEFAULT_ORIGINS = (
     "http://localhost:3000",
@@ -49,6 +61,49 @@ MAX_JSON_FRAME = 512 * 1024
 
 def sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+class AgentError(Exception):
+    """A request from a local agent (MCP) that REC cannot serve."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class Pending:
+    """One page request that is waiting for the tab to answer."""
+
+    __slots__ = ("done", "response")
+
+    def __init__(self):
+        self.done = threading.Event()
+        self.response = None
+
+
+def _agent_model_file(path) -> tuple[str, str, int]:
+    """Check a model path the user gave an agent, and return (path, name, size)."""
+    if not isinstance(path, str) or not path.strip():
+        raise AgentError("bad_args", "add_3d_layer needs a path to a .glb, .gltf or .obj file on this computer.")
+    real = os.path.realpath(os.path.expanduser(path.strip()))
+    if not os.path.isfile(real):
+        raise AgentError("file_missing", f"There is no file at {path}.")
+    extension = os.path.splitext(real)[1].lower()
+    if extension not in (".glb", ".gltf", ".obj"):
+        raise AgentError("bad_file_type", f"REC can only add .glb, .gltf and .obj files. {os.path.basename(real)} is not one.")
+    try:
+        size = os.path.getsize(real)
+    except OSError as exc:
+        raise AgentError("file_unreadable", f"REC could not read {path}: {exc}") from exc
+    if size <= 0:
+        raise AgentError("file_empty", f"{os.path.basename(real)} is empty.")
+    if size > MAX_AGENT_FILE:
+        raise AgentError(
+            "file_too_big",
+            f"{os.path.basename(real)} is larger than the {MAX_AGENT_FILE // (1024 * 1024)} MB limit for an agent import.",
+        )
+    return real, os.path.basename(real), size
 
 
 class Pairing:
@@ -135,11 +190,18 @@ class Runtime:
         threads: int = 2,
         ram_fraction: float = compositor.DEFAULT_RAM_FRACTION,
         ram_cap_mb: int | None = None,
+        agent_token: str | None = None,
         on_token=None,
         on_event=None,
     ):
         self.output_dir = output_dir
         self.token_hash = token_hash
+        # A local token for this machine's agent program (companion/mcp.py). It
+        # lives in the config file, which only this user can read.
+        self.agent_token = agent_token or ""
+        self.pages: list[Session] = []
+        self.pages_lock = threading.Lock()
+        self.agent_render: dict | None = None
         self.allow_origins = [origin.rstrip("/") for origin in allow_origins]
         self.threads = threads
         self.ram_fraction = ram_fraction
@@ -216,8 +278,135 @@ class Runtime:
                 return False
             return hmac.compare_digest(sha256(str(token or "")), self.token_hash)
 
+    def agent_ok(self, token: str) -> bool:
+        if not self.agent_token:
+            return False
+        return hmac.compare_digest(str(token or ""), self.agent_token)
+
     def origin_ok(self, origin: str) -> bool:
         return bool(origin) and origin.rstrip("/") in self.allow_origins
+
+    # -------------------------------------------------- tabs and the agent
+    def register_page(self, session: "Session") -> None:
+        with self.pages_lock:
+            self.pages = [page for page in self.pages if page is not session and not page.closed]
+            self.pages.append(session)
+        self.on_event(f"ReEdit tab connected for local agents. {len(self.pages)} tab(s) open.")
+
+    def unregister_page(self, session: "Session") -> None:
+        with self.pages_lock:
+            before = len(self.pages)
+            self.pages = [page for page in self.pages if page is not session]
+        if len(self.pages) != before:
+            state = (self.agent_render or {}).get("state")
+            if state in ("starting", "running"):
+                self.update_agent_render("render.error", {"message": "The ReEdit tab closed, so the render stopped."})
+            self.on_event("ReEdit tab disconnected. Local agent tools that need the tab will say so.")
+
+    def current_page(self) -> "Session | None":
+        with self.pages_lock:
+            alive = [page for page in self.pages if not page.closed]
+            self.pages = alive
+            return alive[-1] if alive else None
+
+    def update_agent_render(self, kind: str, render: dict) -> None:
+        current = dict(self.agent_render or {})
+        current.update(render)
+        current["state"] = {
+            "render.starting": "starting",
+            "render.progress": "running",
+            "render.done": "done",
+            "render.error": "error",
+            "render.cancelled": "cancelled",
+        }.get(kind, current.get("state") or "running")
+        current["updated"] = round(time.time(), 3)
+        self.agent_render = current
+
+    def agent_status(self) -> dict:
+        tab = None
+        page = self.current_page()
+        if page is not None:
+            try:
+                answer = page.page_request("status", {}, 8.0)
+                tab = answer.get("tab") if isinstance(answer.get("tab"), dict) else answer
+            except AgentError as exc:
+                tab = {"error": exc.code, "message": exc.message}
+        return {
+            "rec": {
+                "version": VERSION,
+                "protocol": PROTOCOL,
+                "port": getattr(self, "port", None),
+                "outputDir": self.output_dir,
+                "ffmpeg": {"found": bool(self.ffmpeg_version), "version": self.ffmpeg_version},
+            },
+            "tab": tab,
+            "render": self.agent_render,
+        }
+
+    def agent_op(self, op: str, args: dict) -> dict:
+        """Serve one request from the local agent program (companion/mcp.py)."""
+        if op == "ping":
+            return {"app": APP, "version": VERSION, "protocol": PROTOCOL}
+        if op == "status":
+            return self.agent_status()
+        if op == "render.state":
+            return {"render": self.agent_render}
+        if op == "render.cancel":
+            page = self.current_page()
+            if page is None:
+                raise AgentError("no_tab", NO_TAB)
+            state = (self.agent_render or {}).get("state")
+            if state not in ("starting", "running"):
+                raise AgentError("no_render", "No render is running, so there is nothing to cancel.")
+            page.page_request("render.cancel", {}, 15.0)
+            return {"render": self.agent_render}
+
+        page = self.current_page()
+        if page is None:
+            raise AgentError("no_tab", NO_TAB)
+
+        if op == "render":
+            state = (self.agent_render or {}).get("state")
+            if state in ("starting", "running"):
+                raise AgentError("busy", "REC is already rendering. Wait for it, or call cancel_render first.")
+            page_args = {
+                key: args[key]
+                for key in ("width", "height", "fps", "quality", "output")
+                if key in args
+            }
+            self.agent_render = None
+            started = page.page_request("render", page_args, 120.0)
+            current = dict(self.agent_render or {})
+            current.setdefault("id", str(started.get("renderId") or "render"))
+            current.setdefault("state", "starting")
+            for key in ("width", "height", "fps", "quality", "output"):
+                if key in started:
+                    current.setdefault(key, started[key])
+            current["updated"] = round(time.time(), 3)
+            self.agent_render = current
+            if args.get("wait"):
+                deadline = time.monotonic() + AGENT_RENDER_TIMEOUT
+                while time.monotonic() < deadline:
+                    if (self.agent_render or {}).get("state") in ("done", "error", "cancelled"):
+                        break
+                    time.sleep(0.15)
+            return {"render": self.agent_render}
+
+        if op == "add3d":
+            path, name, size = _agent_model_file(args.get("path"))
+            extra = {key: args[key] for key in ("track", "start", "duration") if key in args}
+            self.on_event(f"Agent adds 3D layer: {name} ({size / 1_000_000:.1f} MB)")
+            return page.page_request(
+                "add3d",
+                {"name": name, "size": size, **extra},
+                max(AGENT_TIMEOUT, 90.0),
+                file=(path, name, size),
+            )
+
+        if op in ("project", "addtext", "addarrow", "setcamera", "setturntable"):
+            return page.page_request(op, args, AGENT_TIMEOUT)
+
+        raise AgentError("unknown_op", f"REC does not know the agent operation {op!r}.")
 
     def output_path(self, requested: str) -> str:
         name = os.path.basename(str(requested or "").replace("\\", "/")).strip()
@@ -237,7 +426,7 @@ class Runtime:
 
 
 class Session:
-    """One WebSocket client."""
+    """One WebSocket client: a render, or the tab's agent bridge."""
 
     def __init__(self, runtime: Runtime, sock: ws.WebSocket):
         self.runtime = runtime
@@ -247,6 +436,11 @@ class Session:
         self.thread: threading.Thread | None = None
         self.hello_done = False
         self.closed = False
+        # "page" sessions answer agent (MCP) requests; "render" is a plain job.
+        self.role = "render"
+        self.pending: dict[str, Pending] = {}
+        self.files: dict[str, tuple[str, str, int]] = {}
+        self.pending_lock = threading.Lock()
 
     def send(self, payload: dict) -> None:
         with self.send_lock:
@@ -262,6 +456,63 @@ class Session:
         if job_id:
             payload["jobId"] = job_id
         self.send(payload)
+
+    # ------------------------------------------------- requests to the tab
+    def page_request(self, op: str, args: dict, timeout: float, file=None) -> dict:
+        """Ask the open tab to do one thing, and wait for its answer."""
+        if self.closed:
+            raise AgentError("no_tab", NO_TAB)
+        request_id = "r" + secrets.token_hex(6)
+        pending = Pending()
+        with self.pending_lock:
+            self.pending[request_id] = pending
+            if file:
+                self.files[request_id] = file
+        try:
+            self.send({"type": "page.request", "id": request_id, "op": op, "args": args or {}})
+            deadline = time.monotonic() + max(1.0, float(timeout))
+            while not pending.done.wait(0.1):
+                if self.closed:
+                    raise AgentError("no_tab", "The ReEdit tab closed before it answered.")
+                if time.monotonic() > deadline:
+                    raise AgentError(
+                        "timeout",
+                        f"The ReEdit tab did not answer {op!r} in {int(timeout)} seconds. "
+                        "Reload the tab and try again.",
+                    )
+            response = pending.response or {}
+        finally:
+            with self.pending_lock:
+                self.pending.pop(request_id, None)
+                self.files.pop(request_id, None)
+        if not response.get("ok"):
+            raise AgentError(
+                str(response.get("error") or "page_error"),
+                str(response.get("message") or "The ReEdit tab refused that request."),
+            )
+        result = response.get("result")
+        return result if isinstance(result, dict) else {}
+
+    def stream_file(self, request_id: str, file: tuple[str, str, int]) -> None:
+        """Send one local file to the tab in binary frames."""
+        path, name, size = file
+        self.send({"type": "page.file.begin", "id": request_id, "name": name, "size": size})
+        sent = 0
+        with self.send_lock:
+            try:
+                with open(path, "rb") as handle:
+                    while True:
+                        chunk = handle.read(256 * 1024)
+                        if not chunk:
+                            break
+                        if self.closed:
+                            return
+                        self.sock.send_binary(chunk)
+                        sent += len(chunk)
+            except (OSError, ws.WSClosed):
+                self.closed = True
+                return
+        self.send({"type": "page.file.end", "id": request_id, "bytes": sent})
 
 
 def _asset_name(asset_id: str) -> str:
@@ -358,6 +609,9 @@ class RECHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
+        if parsed.path == "/rec/agent":
+            self._agent_post()
+            return
         origin = self._origin()
         if not self.runtime.origin_ok(origin):
             self._reject_origin()
@@ -431,7 +685,58 @@ class RECHandler(BaseHTTPRequestHandler):
         if runtime.on_event:
             runtime.on_event("Paired with ReEdit. No more pairing codes are needed.")
 
-    # ----------------------------------------------------------- websocket
+    # -------------------------------------------------------------- agent
+    def _agent_post(self) -> None:
+        """One request from the local agent program (companion/mcp.py).
+
+        The agent token from the config file is the only key, so a page cannot
+        use this even if it runs on an allowed origin. No CORS headers are ever
+        sent here, so a page cannot read the answer either.
+        """
+        runtime = self.runtime
+        token = self.headers.get("x-rec-agent") or ""
+        if not runtime.agent_ok(token):
+            self._json(
+                HTTPStatus.UNAUTHORIZED,
+                {
+                    "ok": False,
+                    "error": "agent_token",
+                    "message": "REC did not accept the agent token. Read agentToken from REC's config file.",
+                },
+            )
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or "0")
+        except ValueError:
+            length = 0
+        if length <= 0 or length > MAX_BODY_BYTES:
+            self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "body", "message": "Send a JSON body."})
+            return
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "json", "message": "That body is not JSON."})
+            return
+        if not isinstance(payload, dict):
+            self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "json", "message": "The body must be a JSON object."})
+            return
+        op = str(payload.get("op") or "")
+        args = payload.get("args") if isinstance(payload.get("args"), dict) else {}
+        try:
+            result = runtime.agent_op(op, args)
+        except AgentError as exc:
+            self._json(HTTPStatus.OK, {"ok": False, "error": exc.code, "message": exc.message})
+            return
+        except Exception as exc:  # never leave the agent hanging
+            runtime.on_event(f"Agent request {op!r} failed: {exc!r}")
+            self._json(
+                HTTPStatus.OK,
+                {"ok": False, "error": "internal", "message": f"REC hit an internal error: {exc}"},
+            )
+            return
+        self._json(HTTPStatus.OK, {"ok": True, "result": result})
+
+    # ---------------------------------------------------------- websocket
     def _websocket(self, parsed, origin: str) -> None:
         upgrade = (self.headers.get("Upgrade") or "").lower()
         key = self.headers.get("Sec-WebSocket-Key")
@@ -475,6 +780,7 @@ class RECHandler(BaseHTTPRequestHandler):
         finally:
             session.closed = True
             session.sock.closed = True
+            self.runtime.unregister_page(session)
             if session.job:
                 session.job.cleanup()
             if session.thread and session.thread.is_alive():
@@ -542,6 +848,10 @@ class RECHandler(BaseHTTPRequestHandler):
                 session.closed = True
                 return
             session.hello_done = True
+            role = message.get("role")
+            # Only a tab that says "page" serves agent requests. A plain render
+            # client never gets asked to do anything except render.
+            session.role = role if role in ("page", "render") else "render"
             info = self.runtime.info()
             session.send(
                 {
@@ -556,6 +866,32 @@ class RECHandler(BaseHTTPRequestHandler):
                     "output": info["output"],
                 }
             )
+            if session.role == "page":
+                self.runtime.register_page(session)
+            return
+
+        if kind == "page.response":
+            request_id = str(message.get("id") or "")
+            with session.pending_lock:
+                pending = session.pending.get(request_id)
+            if pending:
+                pending.response = message
+                pending.done.set()
+            return
+
+        if kind == "page.file.pull":
+            request_id = str(message.get("id") or "")
+            with session.pending_lock:
+                file = session.files.get(request_id)
+            if file:
+                session.stream_file(request_id, file)
+            return
+
+        if kind == "page.event":
+            event = str(message.get("kind") or "")
+            render = message.get("render")
+            if event.startswith("render.") and isinstance(render, dict):
+                self.runtime.update_agent_render(event, render)
             return
 
         if kind == "job.prepare":
